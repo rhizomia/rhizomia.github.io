@@ -3,10 +3,9 @@
   if (!canvas) return;
 
   /*
-   * Analytic 7-source Huygens spherical-wave self-interference field (quasicrystalline
-   * Chladni nodal network). Near topological saddle points (grad -> 0), the algebraic
-   * nodal band naturally swells into delicate Plateau-border junctions while thinning
-   * into fine calligraphic membranes between interference cells.
+   * Hyperbolic 7-source Huygens wave self-interference in the Poincare disk model
+   * of H^2 (R_H = 1.15), with gentle Mobius disk automorphisms and conformal
+   * Plateau-border nodal contours.
    */
   var gl =
     canvas.getContext("webgl", { alpha: true, antialias: false, premultipliedAlpha: true }) ||
@@ -15,8 +14,7 @@
 
   var rot0 = Math.random() * Math.PI * 2.0;
   var basePhases = new Float32Array(7);
-  /* Golden-ratio detuned slow angular velocities (rad/sec) so motion never loops */
-  var omegas = [0.145, -0.112, 0.089, -0.163, 0.104, -0.078, 0.129];
+  var omegas = [0.135, -0.104, 0.083, -0.151, 0.097, -0.072, 0.119];
   for (var i = 0; i < 7; i++) {
     basePhases[i] = Math.random() * Math.PI * 2.0;
   }
@@ -25,7 +23,7 @@
     "attribute vec2 a_pos;" +
     "varying vec2 v_p;" +
     "void main() {" +
-    "  v_p = vec2(a_pos.x, -a_pos.y) * 1.12;" +
+    "  v_p = vec2(a_pos.x, -a_pos.y) * 1.04;" +
     "  gl_Position = vec4(a_pos, 0.0, 1.0);" +
     "}";
 
@@ -33,27 +31,44 @@
     "precision highp float;" +
     "varying vec2 v_p;" +
     "uniform vec3 u_src[7];" +
+    "uniform vec2 u_mobius;" +
     "uniform vec4 u_ptr;" +
+    "float hypDist(vec2 u, float u2, vec2 q) {" +
+    "  float q2 = dot(q, q);" +
+    "  vec2 diff = u - q;" +
+    "  float delta = 2.0 * dot(diff, diff) / max(0.0001, (1.0 - u2) * (1.0 - q2));" +
+    "  return log(1.0 + delta + sqrt(delta * (delta + 2.0)));" +
+    "}" +
     "void main() {" +
     "  float r = length(v_p);" +
-    "  float env = smoothstep(1.06, 0.28, r);" +
+    "  float env = smoothstep(1.03, 0.32, r);" +
     "  if (env <= 0.001) {" +
     "    gl_FragColor = vec4(0.0);" +
     "    return;" +
     "  }" +
-    "  float k = 22.8;" +
+    "  vec2 u0 = v_p / 1.15;" +
+    "  vec2 a = u_mobius;" +
+    "  vec2 denom = vec2(1.0 - (a.x * u0.x + a.y * u0.y), -(a.x * u0.y - a.y * u0.x));" +
+    "  vec2 num = u0 - a;" +
+    "  float d2 = max(0.0001, dot(denom, denom));" +
+    "  vec2 u = vec2(num.x * denom.x + num.y * denom.y, num.y * denom.x - num.x * denom.y) / d2;" +
+    "  float u2 = min(0.965, dot(u, u));" +
+    "  float k = 11.4;" +
     "  float s = 0.0;" +
     "  for (int i = 0; i < 7; i++) {" +
-    "    float d = length(v_p - u_src[i].xy);" +
-    "    s += cos(k * d + u_src[i].z);" +
+    "    float dh = hypDist(u, u2, u_src[i].xy);" +
+    "    s += cos(k * dh + u_src[i].z);" +
     "  }" +
     "  if (u_ptr.z > 0.002) {" +
-    "    float dp = length(v_p - u_ptr.xy);" +
-    "    s += u_ptr.z * exp(-1.6 * dp * dp) * cos(k * dp - u_ptr.w);" +
+    "    float dp = hypDist(u, u2, u_ptr.xy);" +
+    "    s += u_ptr.z * exp(-0.85 * dp * dp) * cos(k * dp - u_ptr.w);" +
     "  }" +
     "  s *= 0.2857143;" +
     "  float val = abs(s - 0.07);" +
-    "  float mask = (1.0 - smoothstep(0.042, 0.114, val)) * env;" +
+    "  float conf = clamp((1.0 - u2) / 0.85, 0.0, 1.0);" +
+    "  float wIn = 0.036 + 0.016 * (1.0 - conf);" +
+    "  float wOut = 0.098 + 0.038 * (1.0 - conf);" +
+    "  float mask = (1.0 - smoothstep(wIn, wOut, val)) * env;" +
     "  vec3 col = vec3(0.896, 0.834, 0.815);" +
     "  gl_FragColor = vec4(col * mask, mask);" +
     "}";
@@ -83,6 +98,7 @@
   gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
 
   var uSrc = gl.getUniformLocation(prog, "u_src[0]");
+  var uMobius = gl.getUniformLocation(prog, "u_mobius");
   var uPtr = gl.getUniformLocation(prog, "u_ptr");
   var srcData = new Float32Array(21);
 
@@ -92,6 +108,10 @@
   var targetPtrY = 0;
   var ptrAmp = 0;
   var targetPtrAmp = 0;
+  var mobX = 0;
+  var mobY = 0;
+  var targetMobX = 0;
+  var targetMobY = 0;
 
   function renderAt(tSec) {
     var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -102,17 +122,22 @@
       canvas.height = h;
     }
 
+    /* 7 sources near the ideal boundary of the Poincare disk (|q| ~ 0.90) */
     for (var i = 0; i < 7; i++) {
-      var ang = rot0 + (i * Math.PI * 2.0) / 7.0 + 0.04 * Math.sin(tSec * 0.07 + i * 1.7);
-      var rad = 1.66 + 0.07 * Math.cos(tSec * 0.09 + i * 2.1);
+      var ang = rot0 + (i * Math.PI * 2.0) / 7.0 + 0.035 * Math.sin(tSec * 0.06 + i * 1.7);
+      var rad = 0.895 + 0.022 * Math.cos(tSec * 0.08 + i * 2.1);
       var o = i * 3;
       srcData[o] = Math.cos(ang) * rad;
       srcData[o + 1] = Math.sin(ang) * rad;
       srcData[o + 2] = basePhases[i] + tSec * omegas[i];
     }
 
+    var ambX = 0.032 * Math.cos(tSec * 0.075);
+    var ambY = 0.032 * Math.sin(tSec * 0.058);
+
     gl.viewport(0, 0, w, h);
     gl.uniform3fv(uSrc, srcData);
+    gl.uniform2f(uMobius, ambX + mobX, ambY + mobY);
     gl.uniform4f(uPtr, ptrX, ptrY, ptrAmp, tSec * 0.85);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -132,12 +157,15 @@
       function (ev) {
         var rect = canvas.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
-        var nx = (((ev.clientX - rect.left) / rect.width) * 2 - 1) * 1.12;
-        var ny = (((ev.clientY - rect.top) / rect.height) * 2 - 1) * 1.12;
-        if (nx * nx + ny * ny < 1.35) {
+        var nx = (((ev.clientX - rect.left) / rect.width) * 2 - 1) * (1.04 / 1.15);
+        var ny = (((ev.clientY - rect.top) / rect.height) * 2 - 1) * (1.04 / 1.15);
+        var nr2 = nx * nx + ny * ny;
+        if (nr2 < 0.82) {
           targetPtrX = nx;
           targetPtrY = ny;
-          targetPtrAmp = 1.15;
+          targetPtrAmp = 1.05;
+          targetMobX = nx * 0.095;
+          targetMobY = ny * 0.095;
         }
       },
       { passive: true }
@@ -164,10 +192,14 @@
     last = now;
     tSec += dt;
 
-    ptrX += (targetPtrX - ptrX) * Math.min(1, dt * 5.0);
-    ptrY += (targetPtrY - ptrY) * Math.min(1, dt * 5.0);
-    ptrAmp += (targetPtrAmp - ptrAmp) * Math.min(1, dt * 3.5);
+    ptrX += (targetPtrX - ptrX) * Math.min(1, dt * 4.5);
+    ptrY += (targetPtrY - ptrY) * Math.min(1, dt * 4.5);
+    ptrAmp += (targetPtrAmp - ptrAmp) * Math.min(1, dt * 3.2);
+    mobX += (targetMobX - mobX) * Math.min(1, dt * 2.4);
+    mobY += (targetMobY - mobY) * Math.min(1, dt * 2.4);
     targetPtrAmp *= Math.pow(0.45, dt);
+    targetMobX *= Math.pow(0.55, dt);
+    targetMobY *= Math.pow(0.55, dt);
 
     renderAt(tSec);
   }
