@@ -6,13 +6,21 @@
   <title>Rhizomia — Technical Collective</title>
   <meta name="description" content="Rhizomia is an independent technical collective in the Pacific Northwest building verifiable software, user-custodied tools, and human-scale infrastructure.">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#f6f3eb">
+  <meta name="theme-color" content="#f6f3eb" id="meta-theme-color">
   <link rel="icon" type="image/svg+xml" href="./assets/rhizomia.svg">
   <link rel="stylesheet" href="./styles.css">
   <script>
     (function () {
+      var root = document.documentElement;
       var q = new URLSearchParams(window.location.search);
-      if (q.has("red")) document.documentElement.setAttribute("data-accent", "red");
+      if (q.has("red")) root.setAttribute("data-accent", "red");
+      var saved = null;
+      try { saved = localStorage.getItem("rhizomia-theme"); } catch (e) {}
+      var sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      var theme = (saved === "dark" || saved === "light") ? saved : (sysDark ? "dark" : "light");
+      root.setAttribute("data-theme", theme);
+      var meta = document.getElementById("meta-theme-color");
+      if (meta) meta.setAttribute("content", theme === "dark" ? "#131619" : "#f6f3eb");
     })();
   </script>
 </head>
@@ -29,6 +37,15 @@
         <a href="#people">People</a>
         <a href="#gatherings">Gatherings</a>
         <a href="#contact">Invitation</a>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark theme">
+          <svg class="icon-moon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path d="M13.4 10.7A5.8 5.8 0 0 1 5.3 2.6a6 6 0 1 0 8.1 8.1Z" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
+          </svg>
+          <svg class="icon-sun" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <circle cx="8" cy="8" r="3.1" fill="none" stroke="currentColor" stroke-width="1.35"/>
+            <path d="M8 1.4v1.8M8 12.8v1.8M1.4 8h1.8M12.8 8h1.8M3.3 3.3l1.3 1.3M11.4 11.4l1.3 1.3M12.7 3.3l-1.3 1.3M4.6 11.4l-1.3 1.3" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+          </svg>
+        </button>
       </nav>
     </header>
 

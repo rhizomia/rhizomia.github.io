@@ -1,4 +1,54 @@
 (function () {
+  var root = document.documentElement;
+  var toggleBtn = document.getElementById("theme-toggle");
+  var metaTheme = document.getElementById("meta-theme-color");
+  var mqDark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+
+  function getSavedTheme() {
+    try {
+      var v = localStorage.getItem("rhizomia-theme");
+      return v === "dark" || v === "light" ? v : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function applyTheme(theme) {
+    root.setAttribute("data-theme", theme);
+    if (metaTheme) metaTheme.setAttribute("content", theme === "dark" ? "#131619" : "#f6f3eb");
+    if (toggleBtn) {
+      var label = theme === "dark" ? "Switch to light theme" : "Switch to dark theme";
+      toggleBtn.setAttribute("aria-label", label);
+      toggleBtn.setAttribute("title", label);
+    }
+  }
+
+  applyTheme(root.getAttribute("data-theme") === "dark" ? "dark" : "light");
+
+  var renderHook = function () {};
+
+  if (toggleBtn) {
+    toggleBtn.addEventListener("click", function () {
+      var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      var sysTheme = mqDark && mqDark.matches ? "dark" : "light";
+      try {
+        if (next === sysTheme) localStorage.removeItem("rhizomia-theme");
+        else localStorage.setItem("rhizomia-theme", next);
+      } catch (e) {}
+      applyTheme(next);
+      renderHook();
+    });
+  }
+
+  if (mqDark && mqDark.addEventListener) {
+    mqDark.addEventListener("change", function (ev) {
+      if (!getSavedTheme()) {
+        applyTheme(ev.matches ? "dark" : "light");
+        renderHook();
+      }
+    });
+  }
+
   var canvas = document.getElementById("rhizome-watermark");
   if (!canvas) return;
 
@@ -33,6 +83,7 @@
     "uniform vec3 u_src[7];" +
     "uniform vec2 u_mobius;" +
     "uniform vec4 u_ptr;" +
+    "uniform vec4 u_ink;" +
     "float hypDist(vec2 u, float u2, vec2 q) {" +
     "  float q2 = dot(q, q);" +
     "  vec2 diff = u - q;" +
@@ -68,9 +119,8 @@
     "  float conf = clamp((1.0 - u2) / 0.85, 0.0, 1.0);" +
     "  float wIn = 0.036 + 0.016 * (1.0 - conf);" +
     "  float wOut = 0.098 + 0.038 * (1.0 - conf);" +
-    "  float mask = (1.0 - smoothstep(wIn, wOut, val)) * env;" +
-    "  vec3 col = vec3(0.896, 0.834, 0.815);" +
-    "  gl_FragColor = vec4(col * mask, mask);" +
+    "  float mask = (1.0 - smoothstep(wIn, wOut, val)) * env * u_ink.a;" +
+    "  gl_FragColor = vec4(u_ink.rgb * mask, mask);" +
     "}";
 
   function compile(type, src) {
@@ -100,6 +150,7 @@
   var uSrc = gl.getUniformLocation(prog, "u_src[0]");
   var uMobius = gl.getUniformLocation(prog, "u_mobius");
   var uPtr = gl.getUniformLocation(prog, "u_ptr");
+  var uInk = gl.getUniformLocation(prog, "u_ink");
   var srcData = new Float32Array(21);
 
   var ptrX = 0;
@@ -112,8 +163,9 @@
   var mobY = 0;
   var targetMobX = 0;
   var targetMobY = 0;
+  var tSec = 0;
 
-  function renderAt(tSec) {
+  function renderAt(t) {
     var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     var w = Math.max(1, Math.round(canvas.clientWidth * dpr));
     var h = Math.max(1, Math.round(canvas.clientHeight * dpr));
@@ -122,28 +174,36 @@
       canvas.height = h;
     }
 
-    /* 7 sources near the ideal boundary of the Poincare disk (|q| ~ 0.90) */
     for (var i = 0; i < 7; i++) {
-      var ang = rot0 + (i * Math.PI * 2.0) / 7.0 + 0.035 * Math.sin(tSec * 0.06 + i * 1.7);
-      var rad = 0.895 + 0.022 * Math.cos(tSec * 0.08 + i * 2.1);
+      var ang = rot0 + (i * Math.PI * 2.0) / 7.0 + 0.035 * Math.sin(t * 0.06 + i * 1.7);
+      var rad = 0.895 + 0.022 * Math.cos(t * 0.08 + i * 2.1);
       var o = i * 3;
       srcData[o] = Math.cos(ang) * rad;
       srcData[o + 1] = Math.sin(ang) * rad;
-      srcData[o + 2] = basePhases[i] + tSec * omegas[i];
+      srcData[o + 2] = basePhases[i] + t * omegas[i];
     }
 
-    var ambX = 0.032 * Math.cos(tSec * 0.075);
-    var ambY = 0.032 * Math.sin(tSec * 0.058);
+    var ambX = 0.032 * Math.cos(t * 0.075);
+    var ambY = 0.032 * Math.sin(t * 0.058);
+    var isDark = root.getAttribute("data-theme") === "dark";
 
     gl.viewport(0, 0, w, h);
     gl.uniform3fv(uSrc, srcData);
     gl.uniform2f(uMobius, ambX + mobX, ambY + mobY);
-    gl.uniform4f(uPtr, ptrX, ptrY, ptrAmp, tSec * 0.85);
+    gl.uniform4f(uPtr, ptrX, ptrY, ptrAmp, t * 0.85);
+    if (isDark) {
+      gl.uniform4f(uInk, 0.255, 0.205, 0.214, 0.64);
+    } else {
+      gl.uniform4f(uInk, 0.896, 0.834, 0.815, 1.0);
+    }
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
   }
 
+  renderHook = function () {
+    renderAt(tSec);
+  };
   renderAt(0);
 
   var reducedMotion =
@@ -180,7 +240,6 @@
     io.observe(canvas);
   }
 
-  var tSec = 0;
   var last = performance.now();
   function loop(now) {
     requestAnimationFrame(loop);
