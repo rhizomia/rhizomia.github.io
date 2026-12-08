@@ -127,7 +127,23 @@ header {
 
 /* Intro / Collective Signal */
 .intro {
+  position: relative;
   padding: 46px 0 54px;
+}
+
+.hero-watermark {
+  position: absolute;
+  top: -24px;
+  right: -34px;
+  width: clamp(270px, 38vw, 370px);
+  aspect-ratio: 1 / 1;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.intro > :not(.hero-watermark) {
+  position: relative;
+  z-index: 1;
 }
 
 .kicker {
@@ -356,6 +372,11 @@ footer {
   }
   .intro {
     padding: 34px 0 40px;
+  }
+  .hero-watermark {
+    width: 220px;
+    top: -12px;
+    right: -18px;
   }
   h1 {
     font-size: 62px;
