@@ -6,20 +6,20 @@
   --ink-faint: #5e656d;
   --rule: #cbc9bf;
   --rule-soft: #dcdad0;
+  --mark: #182230;
+  --accent: #182230;
+  --accent-soft: #efe6e3;
+  --accent-border: #d4c2bd;
+  --selection: #e8dad6;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+}
+
+:root[data-accent="red"] {
   --mark: #f24d4e;
   --accent: #9b3c30;
   --accent-soft: rgba(155, 60, 48, 0.09);
   --accent-border: rgba(155, 60, 48, 0.34);
   --selection: #e9c3b3;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-}
-
-:root[data-accent="ink"] {
-  --mark: #171b20;
-  --accent: #171b20;
-  --accent-soft: #efe6e3;
-  --accent-border: #d4c2bd;
-  --selection: #e8dad6;
 }
 
 * {
