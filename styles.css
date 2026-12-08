@@ -296,10 +296,10 @@ h1 {
   border-bottom: 1px solid var(--rule-soft);
 }
 
-.card:has(+ .is-placeholder),
-.person:has(+ .is-placeholder),
-.stack > :last-child,
-.people-grid > :last-child {
+.card:not(.is-placeholder):has(+ .is-placeholder),
+.person:not(.is-placeholder):has(+ .is-placeholder),
+.stack > :not(.is-placeholder):last-child,
+.people-grid > :not(.is-placeholder):last-child {
   padding-bottom: 0;
   border-bottom: 0;
 }
@@ -390,12 +390,6 @@ h1 {
   border: 1px dashed var(--border-placeholder);
   border-radius: 6px;
   background: var(--surface-placeholder);
-}
-
-.stack > .is-placeholder:last-child,
-.people-grid > .is-placeholder:last-child {
-  padding-bottom: 18px;
-  border-bottom: 1px dashed var(--border-placeholder);
 }
 
 .badge-placeholder {
