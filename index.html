@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-accent="watermark-hero">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,20 +9,15 @@
   <meta name="theme-color" content="#f6f3eb">
   <link rel="icon" type="image/svg+xml" href="./assets/rhizomia.svg">
   <link rel="stylesheet" href="./styles.css">
+  <script>
+    (function () {
+      var q = new URLSearchParams(window.location.search);
+      if (q.has("ink")) document.documentElement.setAttribute("data-accent", "ink");
+    })();
+  </script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
-
-  <aside class="swatch-bar" aria-label="Palette preview">
-    <span class="swatch-label">Shortlist:</span>
-    <button type="button" data-set-accent="copper" aria-pressed="false"><i style="--sw:#1e7888"></i>Copper</button>
-    <button type="button" data-set-accent="ochre" aria-pressed="false"><i style="--sw:#cf761b"></i>Ochre</button>
-    <button type="button" data-set-accent="vermilion" aria-pressed="false"><i style="--sw:#f24d4e"></i>Red</button>
-    <button type="button" data-set-accent="watermark" aria-pressed="false"><i style="--sw:#e8d8d4;--sw-ring:#c4afaa"></i>Watermark</button>
-    <button type="button" data-set-accent="watermark-hero" aria-pressed="true"><i style="--sw:#efe4e0;--sw-ring:#182026"></i>Watermark + Ink</button>
-    <button type="button" data-set-accent="inky" aria-pressed="false"><i style="--sw:#182334"></i>Inky</button>
-    <button type="button" data-set-accent="carbon" aria-pressed="false"><i style="--sw:#111210"></i>Carbon</button>
-  </aside>
 
   <div class="wrap">
     <header class="home-header">
@@ -39,7 +34,6 @@
 
     <main id="main">
       <section class="intro" aria-labelledby="title">
-        <span class="hero-watermark" aria-hidden="true"></span>
         <p class="kicker">Pacific Northwest · Technical Collective</p>
         <h1 id="title">Rhizomia</h1>
         <p class="lead">Rhizomia is an independent technical collective building verifiable software, user-custodied data tools, and human-scale infrastructure—alongside gatherings where practitioners meet in person.</p>
@@ -213,25 +207,5 @@
       </div>
     </footer>
   </div>
-
-  <script>
-    (function () {
-      var root = document.documentElement;
-      var buttons = document.querySelectorAll("[data-set-accent]");
-      function apply(accent) {
-        root.setAttribute("data-accent", accent);
-        buttons.forEach(function (btn) {
-          btn.setAttribute("aria-pressed", String(btn.getAttribute("data-set-accent") === accent));
-        });
-      }
-      var params = new URLSearchParams(window.location.search);
-      if (params.get("accent")) apply(params.get("accent"));
-      buttons.forEach(function (btn) {
-        btn.addEventListener("click", function () {
-          apply(btn.getAttribute("data-set-accent"));
-        });
-      });
-    })();
-  </script>
 </body>
 </html>

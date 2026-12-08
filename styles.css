@@ -1,89 +1,25 @@
-:root,
-:root[data-accent="vermilion"] {
+:root {
   --bg: #f6f3eb;
-  --surface-placeholder: rgba(41, 45, 39, 0.025);
-  --ink: #292d27;
-  --ink-muted: #51584c;
-  --ink-faint: #62695c;
-  --rule: #cccec1;
-  --rule-soft: #dcded2;
-  --mark: #f24d4e;
-  --accent: #9b3c30;
-  --accent-soft: rgba(155, 60, 48, 0.1);
-  --accent-border: rgba(155, 60, 48, 0.35);
-  --selection: #e9c3b3;
-  --hero-wm-opacity: 0;
-  --hero-wm-color: #ebe0dc;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-}
-
-/* 1. Watermark: whisper shell-pink mark just off-temp from #f6f3eb tan + understated rose-clay ink */
-:root[data-accent="watermark"] {
-  --mark: #e8d8d4;
-  --accent: #6d534f;
-  --accent-soft: #f1e8e5;
-  --accent-border: #dccbc6;
-  --selection: #eadad6;
-  --hero-wm-opacity: 0;
-}
-
-/* 2. Watermark + Ink: oversized ghosted blush watermark behind hero + deep blue-black ink */
-:root[data-accent="watermark-hero"] {
+  --surface-placeholder: rgba(23, 27, 32, 0.024);
   --ink: #171b20;
   --ink-muted: #434950;
   --ink-faint: #5e656d;
   --rule: #cbc9bf;
   --rule-soft: #dcdad0;
+  --mark: #f24d4e;
+  --accent: #9b3c30;
+  --accent-soft: rgba(155, 60, 48, 0.09);
+  --accent-border: rgba(155, 60, 48, 0.34);
+  --selection: #e9c3b3;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+}
+
+:root[data-accent="ink"] {
   --mark: #171b20;
   --accent: #171b20;
-  --accent-soft: #f0e7e4;
-  --accent-border: #d8c6c1;
+  --accent-soft: #efe6e3;
+  --accent-border: #d4c2bd;
   --selection: #e8dad6;
-  --hero-wm-opacity: 1;
-  --hero-wm-color: #efe4e0;
-}
-
-/* 3. Inky: wet fountain-pen blue-black / iron-gall ink on warm tan paper */
-:root[data-accent="inky"] {
-  --ink: #151b24;
-  --ink-muted: #3e4754;
-  --ink-faint: #586270;
-  --rule: #c8c9c0;
-  --rule-soft: #dadad1;
-  --mark: #182334;
-  --accent: #1b2a42;
-  --accent-soft: rgba(24, 35, 52, 0.075);
-  --accent-border: rgba(24, 35, 52, 0.28);
-  --selection: #cfd6e3;
-}
-
-/* 4. Carbon: crisp letterpress jet black on warm tan paper */
-:root[data-accent="carbon"] {
-  --ink: #121311;
-  --ink-muted: #3f423d;
-  --ink-faint: #5b5f58;
-  --mark: #111210;
-  --accent: #111210;
-  --accent-soft: rgba(17, 18, 16, 0.065);
-  --accent-border: rgba(17, 18, 16, 0.3);
-  --selection: #d8d6cc;
-}
-
-/* 5. Copper & Ochre finalists */
-:root[data-accent="copper"] {
-  --mark: #1e7888;
-  --accent: #155763;
-  --accent-soft: rgba(30, 120, 136, 0.1);
-  --accent-border: rgba(21, 87, 99, 0.34);
-  --selection: #bce0e6;
-}
-
-:root[data-accent="ochre"] {
-  --mark: #cf761b;
-  --accent: #944f0a;
-  --accent-soft: rgba(207, 118, 27, 0.11);
-  --accent-border: rgba(148, 79, 10, 0.34);
-  --selection: #f0d7b4;
 }
 
 * {
@@ -112,8 +48,7 @@ a:hover {
   color: var(--accent);
 }
 
-a:focus-visible,
-button:focus-visible {
+a:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
@@ -125,62 +60,6 @@ button:focus-visible {
 code {
   font: 0.88em/1.4 var(--mono);
   color: var(--ink);
-}
-
-/* Temporary Preview Palette Bar */
-.swatch-bar {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 9px 16px;
-  background: rgba(246, 243, 235, 0.92);
-  backdrop-filter: blur(8px);
-  border-bottom: 1px solid var(--rule-soft);
-  font: 12px/1.3 var(--mono);
-}
-
-.swatch-label {
-  color: var(--ink-faint);
-  margin-right: 4px;
-}
-
-.swatch-bar button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--rule);
-  background: transparent;
-  color: var(--ink-muted);
-  font: inherit;
-  cursor: pointer;
-}
-
-.swatch-bar button:hover {
-  border-color: var(--ink-muted);
-  color: var(--ink);
-}
-
-.swatch-bar button[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.swatch-bar button i {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--sw);
-  box-shadow: inset 0 0 0 1px var(--sw-ring, rgba(0, 0, 0, 0.12));
 }
 
 .wrap {
@@ -202,8 +81,6 @@ code {
 }
 
 header {
-  position: relative;
-  z-index: 2;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -229,7 +106,6 @@ header {
   background-color: var(--mark);
   -webkit-mask: url("./assets/rhizomia.svg") no-repeat center / contain;
   mask: url("./assets/rhizomia.svg") no-repeat center / contain;
-  transition: background-color 140ms ease;
 }
 
 .top-nav {
@@ -251,28 +127,7 @@ header {
 
 /* Intro / Collective Signal */
 .intro {
-  position: relative;
   padding: 46px 0 54px;
-}
-
-.hero-watermark {
-  position: absolute;
-  top: -12px;
-  right: -18px;
-  width: clamp(230px, 34vw, 320px);
-  aspect-ratio: 1192 / 1283;
-  background-color: var(--hero-wm-color);
-  -webkit-mask: url("./assets/rhizomia.svg") no-repeat center / contain;
-  mask: url("./assets/rhizomia.svg") no-repeat center / contain;
-  opacity: var(--hero-wm-opacity);
-  pointer-events: none;
-  z-index: 0;
-  transition: opacity 180ms ease;
-}
-
-.intro > :not(.hero-watermark) {
-  position: relative;
-  z-index: 1;
 }
 
 .kicker {
@@ -476,7 +331,7 @@ h1 {
   color: var(--accent);
 }
 
-/* Footer & Legal Subpages (/privacy/, /messaging/) */
+/* Footer */
 footer {
   display: flex;
   justify-content: space-between;
@@ -492,52 +347,6 @@ footer {
   gap: 22px;
 }
 
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 24px;
-  font-weight: bold;
-  letter-spacing: -1px;
-  text-decoration: none;
-}
-
-.brand img {
-  width: 32px;
-  height: 35px;
-}
-
-nav {
-  font-size: 14px;
-}
-
-.legal {
-  margin: 55px 0 70px;
-}
-
-.legal h1 {
-  font-size: 52px;
-  letter-spacing: -2px;
-}
-
-.legal h2 {
-  font-size: 22px;
-  line-height: 1.3;
-  margin: 35px 0 12px;
-  font-weight: normal;
-}
-
-.legal p {
-  font-size: 16px;
-  color: var(--ink-muted);
-}
-
-.legal .eyebrow,
-.legal .date {
-  font-size: 12px;
-  color: var(--ink-faint);
-}
-
 @media (max-width: 680px) {
   .wrap {
     width: calc(100% - 40px);
@@ -547,11 +356,6 @@ nav {
   }
   .intro {
     padding: 34px 0 40px;
-  }
-  .hero-watermark {
-    width: 190px;
-    top: -6px;
-    right: -10px;
   }
   h1 {
     font-size: 62px;
@@ -578,17 +382,10 @@ nav {
     flex-wrap: wrap;
     gap: 14px;
   }
-  .legal h1 {
-    font-size: 42px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
-  }
-  .logo-mask,
-  .hero-watermark {
-    transition: none;
   }
 }
