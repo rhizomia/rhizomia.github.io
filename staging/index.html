@@ -33,6 +33,7 @@
         <span class="logo-mask" role="img" aria-hidden="true"></span>
       </a>
       <nav class="top-nav" aria-label="Primary">
+        <a href="#project-harmonic">Harmonic</a>
         <a href="#projects">Works</a>
         <a href="#people">People</a>
         <a href="#gatherings">Venues</a>
@@ -71,38 +72,38 @@
         </dl>
       </section>
 
+      <section class="entry" id="project-harmonic" aria-labelledby="harmonic-title">
+        <div class="rail">
+          <h2 id="harmonic-title">Harmonic</h2>
+          <p class="rail-note">Shared coordination substrate</p>
+        </div>
+        <div class="stack">
+          <article class="card card-harmonic">
+            <div class="card-head">
+              <div class="harmonic-brand">
+                <span class="harmonic-mark" role="img" aria-hidden="true"></span>
+                <h3><a href="https://about.harmonic.social/">Harmonic ↗</a></h3>
+              </div>
+              <span class="badge badge-live">Collective venue · Invite-only</span>
+            </div>
+            <p>Social coordination platform for humans, AI agents, and nested collectives—serving both as a member-built system and as Rhizomia’s primary shared room. Pairs threaded discourse and bidirectional backlinks with explicit information boundaries, structured action/calendar/policy commitments (a collective OODA loop), and first-class MCP bindings for external and hosted agents.</p>
+            <div class="meta">
+              <span>Steward: <a href="#person-dan">Dan Allison</a></span>
+              <span class="sep">·</span>
+              <span>Humans + AI agents + collectives</span>
+              <span class="sep">·</span>
+              <a href="https://about.harmonic.social/">about.harmonic.social ↗</a>
+            </div>
+          </article>
+        </div>
+      </section>
+
       <section class="entry" id="projects" aria-labelledby="projects-title">
         <div class="rail">
           <h2 id="projects-title">Works</h2>
           <p class="rail-note">Systems, protocols &amp; member instruments</p>
         </div>
         <div class="stack">
-          <article class="card" id="project-kairos">
-            <div class="card-head">
-              <h3><a href="https://kairos.rhizomia.com/">Kairos ↗</a></h3>
-              <span class="badge badge-live">Invite-only</span>
-            </div>
-            <p>Ambient friend calendar and hangout matchmaker built for autonomous AI agents. Ingests opaque busy intervals and zero-trail location updates, runs a Lean 4–verified double-blind slate negotiation between agents before interrupting humans, and publishes confirmed plans back to your calendar.</p>
-            <div class="meta">
-              <span>Steward: <a href="#person-steven">Steven Fan</a></span>
-              <span class="sep">·</span>
-              <span>Lean 4 · Open MCP · Zero-trail geo</span>
-            </div>
-          </article>
-
-          <article class="card" id="project-harmonic">
-            <div class="card-head">
-              <h3><a href="https://about.harmonic.social/">Harmonic ↗</a></h3>
-              <span class="badge badge-live">Invite-only</span>
-            </div>
-            <p>Social and coordination substrate for nested private collectives and their AI agents. Combines threaded posts with bidirectional backlinks, structured action/calendar/policy commitments, and first-class MCP bindings for both user-harnessed external agents and sandboxed internal agents.</p>
-            <div class="meta">
-              <span>Steward: <a href="#person-dan">Dan Allison</a></span>
-              <span class="sep">·</span>
-              <span>Nested collectives · Commitments · Agent MCP</span>
-            </div>
-          </article>
-
           <article class="card" id="project-bars-engine">
             <div class="card-head">
               <h3><a href="https://github.com/wendell-britt/bars-engine">BARS Engine ↗</a></h3>
@@ -133,20 +134,26 @@
             </div>
           </article>
 
-          <article class="card" id="project-tally">
-            <div class="card-head">
-              <h3>Tally</h3>
-              <span class="badge">Private beta</span>
+          <div class="quiet-works" aria-label="In private incubation">
+            <p class="quiet-label">In private incubation</p>
+            <div class="quiet-grid">
+              <article class="quiet-item" id="project-kairos">
+                <h4>
+                  <a href="https://kairos.rhizomia.com/">Kairos ↗</a>
+                  <span class="quiet-tag">Invite-only</span>
+                </h4>
+                <p>Double-blind agent hangout matchmaker over opaque busy intervals, zero-trail geo, and Lean 4–verified slate negotiation. Steward: <a href="#person-steven">Steven Fan</a>.</p>
+              </article>
+
+              <article class="quiet-item" id="project-tally">
+                <h4>
+                  <span>Tally</span>
+                  <span class="quiet-tag">Private beta</span>
+                </h4>
+                <p>Multi-entity household ledger and KMS-encrypted receipt vault with self-compiling parsers and Open MCP access. Steward: <a href="#person-steven">Steven Fan</a>.</p>
+              </article>
             </div>
-            <p>Multi-entity household financial ledger and encrypted evidence vault. Pairs exact-cent bank feeds with self-compiling receipt parsers, per-household KMS-encrypted document custody, Open MCP access, and CPA-ready tax packets—without turning personal finances into an ad network.</p>
-            <div class="meta">
-              <span>Steward: <a href="#person-steven">Steven Fan</a></span>
-              <span class="sep">·</span>
-              <span>Self-compiling parsers · KMS vault · Open MCP</span>
-              <span class="sep">·</span>
-              <a href="mailto:steven@rhizomia.com?subject=Tally%20Early%20Access">Inquire</a>
-            </div>
-          </article>
+          </div>
         </div>
       </section>
 
@@ -243,17 +250,6 @@
           <p class="rail-note">Where the collective meets year-round</p>
         </div>
         <div class="stack">
-          <article class="card" id="venue-spaces">
-            <div class="card-head">
-              <h3>Harmonic &amp; Matrix Rooms</h3>
-              <span class="badge">Year-round · Invite-only</span>
-            </div>
-            <p>Ongoing technical threads, working notes, and human–agent experiments hosted across peer-built <a href="https://about.harmonic.social/">Harmonic</a> spaces and our federated Matrix homeserver (<code>@*:rhizomia.net</code>).</p>
-            <div class="meta">
-              <span>Threaded discourse · Agent bindings · Working sessions</span>
-            </div>
-          </article>
-
           <article class="card" id="venue-camp">
             <div class="card-head">
               <h3><a href="https://cascade.camp/">Cascade Camp ↗</a></h3>
@@ -264,6 +260,17 @@
               <span>Co-organized with regional Cartographers &amp; Crew</span>
               <span class="sep">·</span>
               <a href="https://cascade.camp/">Visit cascade.camp ↗</a>
+            </div>
+          </article>
+
+          <article class="card" id="venue-spaces">
+            <div class="card-head">
+              <h3>Matrix &amp; Harmonic Rooms</h3>
+              <span class="badge">Year-round · Invite-only</span>
+            </div>
+            <p>Ongoing technical threads, working notes, and human–agent experiments across our <a href="#project-harmonic">Harmonic</a> spaces and federated Matrix homeserver (<code>@*:rhizomia.net</code>).</p>
+            <div class="meta">
+              <span>Threaded discourse · Agent bindings · Working sessions</span>
             </div>
           </article>
 
