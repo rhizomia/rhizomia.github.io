@@ -1,6 +1,7 @@
-# Rhizomia (`rhizomia.net`) — Draft
+# Rhizomia (`rhizomia.net`)
 
-Draft static site for **Rhizomia**, an independent Pacific Northwest technical collective (`rhizomia.net`).
+Public index for **Rhizomia**, an independent Pacific Northwest technical collective (`https://rhizomia.net/`).
 
-- Pure static HTML + CSS (`index.html`, `styles.css`, `assets/rhizomia.svg`) — zero build step.
-- Includes temporary sticky palette preview bar (`?accent=watermark-hero|copper|ochre|vermilion|watermark|inky|carbon`) and placeholder/draft member cards while finalizing opt-ins.
+- Static HTML + CSS + WebGL (`index.html`, `styles.css`, `plasmodium.js`, `assets/rhizomia.svg`) — zero build step.
+- **`plasmodium.js` (*The Plasmodium*)**: multi-core *Physarum polycephalum* slime-mold automaton foraging over a precomputed 30-vertex `{3,7}`-patch hyperbolic lattice in the Poincaré disk (`H²`), under strict protoplasmic energy conservation (`window.__PLASMODIUM__.ledger()`).
+- Preserves `.well-known/matrix/{client,server}` delegation for `matrix.rhizomia.net`.
