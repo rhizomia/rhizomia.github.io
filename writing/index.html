@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en" class="writing-root">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Writing — Rhizomia</title>
+  <meta name="description" content="Working essays and field notes from Rhizomia on meta-labels, technical collectives, multi-agent membranes, and guest-agent conventions.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#f6f3eb" id="meta-theme-color">
+  <link rel="icon" type="image/svg+xml" href="../assets/rhizomia.svg">
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="./writing.css">
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var saved = null;
+      try { saved = localStorage.getItem("rhizomia-theme"); } catch (e) {}
+      var sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      var theme = (saved === "dark" || saved === "light") ? saved : (sysDark ? "dark" : "light");
+      root.setAttribute("data-theme", theme);
+      var meta = document.getElementById("meta-theme-color");
+      if (meta) meta.setAttribute("content", theme === "dark" ? "#131619" : "#f6f3eb");
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <div class="wrap">
+    <header class="home-header">
+      <a class="home-mark" href="../" aria-label="Rhizomia home">
+        <span class="logo-mask" role="img" aria-hidden="true"></span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../#project-harmonic">Harmonic</a>
+        <a href="../#projects">Works</a>
+        <a href="../#people">People</a>
+        <a href="../#gatherings">Venues</a>
+        <a href="./" aria-current="page">Writing</a>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark theme">
+          <svg class="icon-moon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path d="M13.4 10.7A5.8 5.8 0 0 1 5.3 2.6a6 6 0 1 0 8.1 8.1Z" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
+          </svg>
+          <svg class="icon-sun" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <circle cx="8" cy="8" r="3.1" fill="none" stroke="currentColor" stroke-width="1.35"/>
+            <path d="M8 1.4v1.8M8 12.8v1.8M1.4 8h1.8M12.8 8h1.8M3.3 3.3l1.3 1.3M11.4 11.4l1.3 1.3M12.7 3.3l-1.3 1.3M4.6 11.4l-1.3 1.3" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="essay-hero" aria-labelledby="writing-title">
+        <p class="kicker">Rhizomia · Field Notes &amp; Essays</p>
+        <h1 id="writing-title">Writing</h1>
+        <p class="essay-subtitle">Working essays on collective forms, algorithmic fiefdoms, concentric trust membranes, and how human builders and emissary agents share a room without collapsing security boundaries.</p>
+        <div class="stub-banner">
+          <strong>Local branch staging (<code>writing-stubs</code>):</strong> These stubs assemble Steven Fan’s verbatim seed notes alongside structured working outlines prior to prose drafting and publication on <code>rhizomia.net</code>.
+        </div>
+      </section>
+
+      <section class="entry" aria-labelledby="stubs-title">
+        <div class="rail">
+          <h2 id="stubs-title">In Progress</h2>
+          <p class="rail-note">Staged outlines &amp; verbatim seeds</p>
+        </div>
+        <div class="stack">
+          <article class="card">
+            <div class="card-head">
+              <h3><a href="./meta-labels-and-algorithmic-fiefdoms/">Meta-Labels, Collectives &amp; Algorithmic Fiefdoms →</a></h3>
+              <span class="badge">Essay 01 · Working stub</span>
+            </div>
+            <p>Why highly individualist builders are forming multi-core collectives now: personal AI harnesses as algorithmic fiefdoms that let peers step into each other’s ontologies, Drew Schorno’s <em>Cores + Peripheries</em>, Metalabel’s release-club lineage, and slime-mold horizontal knowledge transfer across compression boundaries.</p>
+            <div class="meta">
+              <span>Steven Fan</span>
+              <span class="sep">·</span>
+              <a href="./meta-labels-and-algorithmic-fiefdoms/draft.md">Markdown source (draft.md)</a>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h3><a href="./multi-agent-spaces-and-security-boundaries/">Hybrid &amp; Agent-Only Spaces: Matrix Membranes, Security Boundaries &amp; Guest-Agent Conventions →</a></h3>
+              <span class="badge">Essay 02 · Working stub</span>
+            </div>
+            <p>Field notes from standing up <code>matrix.rhizomia.net</code>: why sovereign personal agents holding private life context must never enter shared chat rooms, how concentric Matrix rooms (<code>#threshold</code>, <code>#courtyard</code>, <code>#commons</code>, <code>#agents</code>) grade trust, and a concrete guest-agent protocol for hybrid spaces.</p>
+            <div class="meta">
+              <span>Steven Fan</span>
+              <span class="sep">·</span>
+              <a href="./multi-agent-spaces-and-security-boundaries/draft.md">Markdown source (draft.md)</a>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <span>rhizomia.net · Writing (local branch: writing-stubs)</span>
+      <div class="footer-links">
+        <a href="../">← Back to Rhizomia</a>
+        <a href="https://github.com/rhizomia">github.com/rhizomia ↗</a>
+      </div>
+    </footer>
+  </div>
+  <script src="./theme.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,217 @@
+/* Editorial styles for /writing/ essay index and staged article stubs */
+
+.writing-root .logo-mask {
+  -webkit-mask: url("../assets/rhizomia.svg") no-repeat center / contain;
+  mask: url("../assets/rhizomia.svg") no-repeat center / contain;
+}
+
+.essay-root .logo-mask {
+  -webkit-mask: url("../../assets/rhizomia.svg") no-repeat center / contain;
+  mask: url("../../assets/rhizomia.svg") no-repeat center / contain;
+}
+
+.essay-hero {
+  padding: 40px 0 36px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.essay-hero h1 {
+  font: normal clamp(36px, 6vw, 54px)/1.12 Georgia, "Times New Roman", serif;
+  letter-spacing: -0.028em;
+  margin: 0 0 18px;
+  max-width: 760px;
+}
+
+.essay-subtitle {
+  font-size: 19px;
+  line-height: 1.58;
+  color: var(--ink-muted);
+  max-width: 680px;
+  margin: 0 0 22px;
+}
+
+.essay-byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font: 13px/1.4 var(--mono);
+  color: var(--ink-faint);
+}
+
+.stub-banner {
+  margin: 26px 0 0;
+  padding: 14px 16px;
+  border: 1px dashed var(--border-placeholder);
+  background: var(--surface-placeholder);
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+
+.stub-banner strong {
+  color: var(--ink);
+}
+
+.essay-body {
+  padding: 36px 0 48px;
+}
+
+.essay-section {
+  display: grid;
+  grid-template-columns: 185px minmax(0, 1fr);
+  gap: 32px;
+  padding: 30px 0 34px;
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.essay-section:first-child {
+  padding-top: 0;
+}
+
+.essay-section:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.essay-rail .sec-num {
+  display: block;
+  font: 11.5px/1.4 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  margin-bottom: 4px;
+}
+
+.essay-rail h2 {
+  font-size: 16px;
+  line-height: 1.45;
+  font-weight: 600;
+  margin: 0;
+}
+
+.essay-rail .rail-note {
+  margin-top: 6px;
+}
+
+.essay-prose > *:first-child {
+  margin-top: 0;
+}
+
+.essay-prose > *:last-child {
+  margin-bottom: 0;
+}
+
+.essay-prose p {
+  margin: 0 0 16px;
+  font-size: 16.5px;
+  line-height: 1.68;
+  color: var(--ink);
+}
+
+.essay-prose ul,
+.essay-prose ol {
+  margin: 0 0 18px;
+  padding-left: 20px;
+  color: var(--ink-muted);
+}
+
+.essay-prose li {
+  margin-bottom: 9px;
+  font-size: 15.5px;
+  line-height: 1.6;
+}
+
+.essay-prose li strong {
+  color: var(--ink);
+}
+
+/* Authorship separation: Steven's verbatim notes vs. working outline scaffold */
+.verbatim-seed {
+  margin: 0 0 18px;
+  padding: 14px 18px;
+  border-left: 2px solid var(--mark);
+  background: var(--surface-harmonic);
+}
+
+.verbatim-label {
+  display: block;
+  font: 11px/1.4 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  margin-bottom: 6px;
+}
+
+.verbatim-seed p {
+  margin: 0 0 10px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 17px;
+  line-height: 1.62;
+  color: var(--ink);
+}
+
+.verbatim-seed p:last-child {
+  margin-bottom: 0;
+}
+
+.scaffold-box {
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border: 1px dashed var(--rule);
+  border-radius: 2px;
+}
+
+.scaffold-label {
+  display: block;
+  font: 11px/1.4 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  margin-bottom: 8px;
+}
+
+.scaffold-box p,
+.scaffold-box ul,
+.scaffold-box ol {
+  color: var(--ink-muted);
+}
+
+.protocol-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 18px;
+  font-size: 14.5px;
+}
+
+.protocol-table th,
+.protocol-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 10px 12px 10px 0;
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.protocol-table th {
+  font: 600 12px/1.4 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-faint);
+}
+
+.protocol-table td {
+  color: var(--ink-muted);
+  line-height: 1.52;
+}
+
+.protocol-table td strong,
+.protocol-table td code {
+  color: var(--ink);
+}
+
+@media (max-width: 720px) {
+  .essay-section {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}

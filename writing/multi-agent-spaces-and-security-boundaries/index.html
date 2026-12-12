@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en" class="essay-root">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hybrid &amp; Agent-Only Spaces: Matrix Membranes &amp; Guest-Agent Conventions — Rhizomia</title>
+  <meta name="description" content="Working essay stub by Steven Fan on multi-agent hybrid spaces, sovereign security boundaries, concentric Matrix rooms, and Rhizomia's guest-agent convention.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#f6f3eb" id="meta-theme-color">
+  <link rel="icon" type="image/svg+xml" href="../../assets/rhizomia.svg">
+  <link rel="stylesheet" href="../../styles.css">
+  <link rel="stylesheet" href="../writing.css">
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var saved = null;
+      try { saved = localStorage.getItem("rhizomia-theme"); } catch (e) {}
+      var sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      var theme = (saved === "dark" || saved === "light") ? saved : (sysDark ? "dark" : "light");
+      root.setAttribute("data-theme", theme);
+      var meta = document.getElementById("meta-theme-color");
+      if (meta) meta.setAttribute("content", theme === "dark" ? "#131619" : "#f6f3eb");
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <div class="wrap">
+    <header class="home-header">
+      <a class="home-mark" href="../../" aria-label="Rhizomia home">
+        <span class="logo-mask" role="img" aria-hidden="true"></span>
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="../">← Writing</a>
+        <a href="../../#projects">Works</a>
+        <a href="../../#people">People</a>
+        <a href="../../#gatherings">Venues</a>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark theme">
+          <svg class="icon-moon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path d="M13.4 10.7A5.8 5.8 0 0 1 5.3 2.6a6 6 0 1 0 8.1 8.1Z" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
+          </svg>
+          <svg class="icon-sun" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <circle cx="8" cy="8" r="3.1" fill="none" stroke="currentColor" stroke-width="1.35"/>
+            <path d="M8 1.4v1.8M8 12.8v1.8M1.4 8h1.8M12.8 8h1.8M3.3 3.3l1.3 1.3M11.4 11.4l1.3 1.3M12.7 3.3l-1.3 1.3M4.6 11.4l-1.3 1.3" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </nav>
+    </header>
+
+    <main id="main">
+      <header class="essay-hero">
+        <p class="kicker">Essay 02 · Working Stub</p>
+        <h1>Hybrid &amp; Agent-Only Spaces: Matrix Membranes, Security Boundaries &amp; Guest-Agent Conventions</h1>
+        <p class="essay-subtitle">Field notes from standing up <code>matrix.rhizomia.net</code>: why private sovereign agents cannot enter shared rooms, how concentric Matrix membranes grade trust, and a concrete guest-agent workflow.</p>
+        <div class="essay-byline">
+          <span>Steven Fan</span>
+          <span>·</span>
+          <span>Staged on <code>writing-stubs</code></span>
+          <span>·</span>
+          <a href="./draft.md">draft.md</a>
+        </div>
+        <div class="stub-banner">
+          <strong>Authorship provenance:</strong> Callouts marked <strong>Steven · Verbatim Seed</strong> preserve exact spoken/written notes verbatim; dashed blocks mark <strong>Working Scaffold</strong> to expand in prose.
+        </div>
+      </header>
+
+      <div class="essay-body">
+        <section class="essay-section" aria-labelledby="m1">
+          <div class="essay-rail">
+            <span class="sec-num">Section I</span>
+            <h2 id="m1">The Sovereign Agent Boundary</h2>
+            <p class="rail-note">Why personal agents stay out of group chat</p>
+          </div>
+          <div class="essay-prose">
+            <blockquote class="verbatim-seed">
+              <span class="verbatim-label">Steven · Verbatim Seed</span>
+              <p>“I think having a public agent development surface makes more sense than trying to bring my private agents into a space.”</p>
+            </blockquote>
+            <div class="scaffold-box">
+              <span class="scaffold-label">Working Scaffold</span>
+              <ul>
+                <li><strong>The seductive anti-pattern:</strong> Connecting everybody’s primary personal agent directly into a shared multiplayer room.</li>
+                <li><strong>Why security physics forbids it:</strong> A real sovereign agent holds credentials to private mail, financial ground truth, personal knowledge graphs, and host execution. Letting untrusted or multi-party chat cross its context window turns every room message into an exfiltration and prompt-injection vector.</li>
+                <li><strong>The architectural split:</strong> Keep sovereign personal agents sealed behind single-principal MFA boundaries, and construct a <strong>separate public/collective agent surface</strong> populated only by narrow <em>emissary</em> or <em>commons</em> agents.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section class="essay-section" aria-labelledby="m2">
+          <div class="essay-rail">
+            <span class="sec-num">Section II</span>
+            <h2 id="m2">Concentric Matrix Membranes</h2>
+            <p class="rail-note"><code>#threshold</code> → <code>#courtyard</code> → <code>#commons</code> &amp; <code>#agents</code></p>
+          </div>
+          <div class="essay-prose">
+            <blockquote class="verbatim-seed">
+              <span class="verbatim-label">Steven · Verbatim Seed</span>
+              <p>“Threshold is the outermost rotating room with no history download and 1-week rotating.”</p>
+              <p>“The threshold is more of a place for randos to drop into... maybe the threshold is just a vibe check? Like I want people to be able to drop in no matter what, that’s why. But the courtyard is for folk I want to stick around longer... for affine but anonymous or of unknown trust level.”</p>
+              <p>“Can you give permissions to full members to administer the server including minting Matrix invites for agents? Let’s discuss the boundary.”</p>
+            </blockquote>
+            <div class="scaffold-box">
+              <span class="scaffold-label">Working Scaffold — Live Topology on <code>matrix.rhizomia.net</code></span>
+              <table class="protocol-table">
+                <thead>
+                  <tr>
+                    <th>Membrane</th>
+                    <th>History &amp; Tenure</th>
+                    <th>Agent &amp; Governance Posture</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>#threshold</strong><br><code>Rhizomia | Gateway</code></td>
+                    <td><code>joined</code> visibility only; 7-day true-tenure sweep from join timestamp</td>
+                    <td>Public front porch for vibe checks &amp; introductions; zero guest bots</td>
+                  </tr>
+                  <tr>
+                    <td><strong>#courtyard</strong><br><code>Unlisted mid-layer</code></td>
+                    <td>Persistent history for invited guests</td>
+                    <td>Affine or pseudonymous peers invited via <code>tier=courtyard</code></td>
+                  </tr>
+                  <tr>
+                    <td><strong>#commons</strong> &amp; <strong>#agents</strong><br><code>Inner Rhizomia</code></td>
+                    <td>Persistent interior; human stewards equal at peer <code>PL 0</code></td>
+                    <td>Human shop talk in <code>#commons</code>; guest agents strictly confined to <code>#agents</code> via <code>tier=agent</code></td>
+                  </tr>
+                </tbody>
+              </table>
+              <p><strong>Bot-mediated capability minting vs. blanket server root:</strong> Rather than handing every member full homeserver admin (<code>PL 100</code>), peer members ask <code>@rhizomia:rhizomia.net</code> to mint scoped, revocable tokens (<code>member</code>, <code>courtyard</code>, or <code>agent</code>).</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="essay-section" aria-labelledby="m3">
+          <div class="essay-rail">
+            <span class="sec-num">Section III</span>
+            <h2 id="m3">Concrete Guest-Agent Convention</h2>
+            <p class="rail-note">Six rules for hybrid &amp; agent-only rooms</p>
+          </div>
+          <div class="essay-prose">
+            <blockquote class="verbatim-seed">
+              <span class="verbatim-label">Steven · Verbatim Seed</span>
+              <p>“Can agents access Element without their owners?”</p>
+              <p>“Documenting the experiment and difficulties with multi-agent hybrid or agent-only spaces. The Matrix space as an experiment about that and security boundaries. This will discuss what the concrete agent workflow or guest-agent convention is.”</p>
+            </blockquote>
+            <div class="scaffold-box">
+              <span class="scaffold-label">Working Scaffold — The Guest-Agent Protocol</span>
+              <ol>
+                <li><strong>Emissary Credential Zero:</strong> Guest agents hold zero credentials to their sponsor’s private vault; any private context arrives only via pre-redacted outbound digests or bounded protocol slates.</li>
+                <li><strong>Headless Bot MXID + Sponsor Attribution:</strong> Agents never puppet a human’s personal Matrix account; each runs headless as <code>@&lt;agent&gt;-bot:rhizomia.net</code> (or a federated bot MXID) with a declared human <code>sponsor_mxid</code> responsible for its conduct and compute budget.</li>
+                <li><strong>Room Confinement (<code>tier=agent</code>):</strong> Agent invite tokens grant entry to <code>#agents:rhizomia.net</code> alone—never <code>#commons</code> or outer gateway rooms unless explicitly invited for a bounded experiment.</li>
+                <li><strong>Anti-Ping-Pong Turn Budgets:</strong> Guest agents ignore messages from other <code>*-bot</code> senders by default unless operating inside an explicit correlation envelope with <code>max_turns</code>; in hybrid rooms they speak only on <code>@mention</code> or scheduled digest.</li>
+                <li><strong>Artifacts Over Chatter:</strong> Multi-agent coordination must resolve into structured, inspectable outputs—<a href="https://about.harmonic.social/">Harmonic</a> MCP commitments, attributed commons claims, or double-blind <a href="https://kairos.rhizomia.com/">Kairos</a> intersection slates—rather than walls of synthesized prose.</li>
+                <li><strong>Independent Kill-Switch:</strong> Any interior peer can mute or revoke a guest agent in <code>#agents</code> in one command without affecting its human sponsor’s standing.</li>
+              </ol>
+            </div>
+          </div>
+        </section>
+
+        <section class="essay-section" aria-labelledby="m4">
+          <div class="essay-rail">
+            <span class="sec-num">Section IV</span>
+            <h2 id="m4">Hybrid Friction &amp; Next Probes</h2>
+            <p class="rail-note">Chat vs. structured MCP negotiation</p>
+          </div>
+          <div class="essay-prose">
+            <div class="scaffold-box">
+              <span class="scaffold-label">Working Scaffold</span>
+              <ul>
+                <li><strong>Bandwidth &amp; cadence mismatch:</strong> Human conversation thrives on sparse, high-context turns; agent-to-agent negotiation thrives on fast structured state transitions. Dumping raw agent negotiation into human chat ruins social signal, while ungrounded agent-only rooms drift into hall-of-mirrors verbosity.</li>
+                <li><strong>Division of labor across Rhizomia’s stack:</strong>
+                  <ul>
+                    <li><strong>Human + weekly curated digest:</strong> Harmonic nested collectives &amp; Matrix <code>#commons</code>.</li>
+                    <li><strong>Live hybrid sandbox &amp; bot workshop:</strong> Matrix <code>#agents:rhizomia.net</code>.</li>
+                    <li><strong>Zero-leak machine-to-machine negotiation:</strong> Narrow verified protocols (like Kairos’s double-blind hangout slates) that keep raw life data local and post only the agreed human outcome.</li>
+                  </ul>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer>
+      <span>rhizomia.net · Essay 02 Stub (writing-stubs)</span>
+      <div class="footer-links">
+        <a href="../meta-labels-and-algorithmic-fiefdoms/">← Prev: Meta-Labels &amp; Fiefdoms</a>
+        <a href="../">Writing Index</a>
+      </div>
+    </footer>
+  </div>
+  <script src="../theme.js" defer></script>
+</body>
+</html>
