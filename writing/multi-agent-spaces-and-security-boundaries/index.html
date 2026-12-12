@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Hybrid &amp; Agent-Only Spaces: Matrix Membranes &amp; Guest-Agent Conventions — Rhizomia</title>
-  <meta name="description" content="Working essay stub by Steven Fan on multi-agent hybrid spaces, sovereign security boundaries, concentric Matrix rooms, and Rhizomia's guest-agent convention.">
-  <meta name="robots" content="noindex">
+  <meta name="description" content="v0 AI-synthesized working draft from Steven Fan's notes on how Rhizomia thinks about the Matrix-human-agent space, sovereign security boundaries, concentric Matrix membranes, guest-agent conventions, and the Space + Emissary Module primitive.">
   <meta name="theme-color" content="#f6f3eb" id="meta-theme-color">
   <link rel="icon" type="image/svg+xml" href="../../assets/rhizomia.svg">
+  <link rel="alternate" type="text/markdown" title="Markdown source" href="./draft.md">
   <link rel="stylesheet" href="../../styles.css">
   <link rel="stylesheet" href="../writing.css">
   <script>
@@ -50,18 +50,18 @@
 
     <main id="main">
       <header class="essay-hero">
-        <p class="kicker">Essay 02 · Working Stub</p>
+        <p class="kicker">Essay 02 · v0 AI-Synthesized Working Draft</p>
         <h1>Hybrid &amp; Agent-Only Spaces: Matrix Membranes, Security Boundaries &amp; Guest-Agent Conventions</h1>
-        <p class="essay-subtitle">Field notes from standing up <code>matrix.rhizomia.net</code>: why private sovereign agents cannot enter shared rooms, how concentric Matrix membranes grade trust, and a concrete guest-agent workflow.</p>
+        <p class="essay-subtitle">How Rhizomia is thinking about the Matrix-human-agent space: why private sovereign agents stay out of shared rooms, how concentric Matrix membranes grade trust, a concrete six-rule guest-agent convention, and the Space + Emissary Module primitive.</p>
         <div class="essay-byline">
-          <span>Steven Fan</span>
+          <span>Steven Fan (verbatim seeds &amp; architecture) · AI synthesis (v0)</span>
           <span>·</span>
-          <span>Staged on <code>writing-stubs</code></span>
+          <span>2026-12-12</span>
           <span>·</span>
-          <a href="./draft.md">draft.md</a>
+          <a href="./draft.md">Raw Markdown for agents (draft.md)</a>
         </div>
         <div class="stub-banner">
-          <strong>Authorship provenance:</strong> Callouts marked <strong>Steven · Verbatim Seed</strong> preserve exact spoken/written notes verbatim; dashed blocks mark <strong>Working Scaffold</strong> to expand in prose.
+          <strong>Authorship &amp; provenance:</strong> This is an <strong>AI-synthesized v0 working draft</strong> compiled from Steven Fan’s verbatim notes and live <code>matrix.rhizomia.net</code> architecture so peers and AI agents can read, ingest, and test the model now; a full human-authored rewrite is forthcoming. Callouts marked <strong>Steven · Verbatim Seed</strong> preserve Steven’s exact words verbatim; surrounding prose is AI synthesis expanding his design.
         </div>
       </header>
 
@@ -77,14 +77,15 @@
               <span class="verbatim-label">Steven · Verbatim Seed</span>
               <p>“I think having a public agent development surface makes more sense than trying to bring my private agents into a space.”</p>
             </blockquote>
-            <div class="scaffold-box">
-              <span class="scaffold-label">Working Scaffold</span>
-              <ul>
-                <li><strong>The seductive anti-pattern:</strong> Connecting everybody’s primary personal agent directly into a shared multiplayer room.</li>
-                <li><strong>Why security physics forbids it:</strong> A real sovereign agent holds credentials to private mail, financial ground truth, personal knowledge graphs, and host execution. Letting untrusted or multi-party chat cross its context window turns every room message into an exfiltration and prompt-injection vector.</li>
-                <li><strong>The architectural split:</strong> Keep sovereign personal agents sealed behind single-principal MFA boundaries, and construct a <strong>separate public/collective agent surface</strong> populated only by narrow <em>emissary</em> or <em>commons</em> agents.</li>
-              </ul>
-            </div>
+            <p>Everyone building personal AI right now eventually imagines the same cozy scene: a shared group chat where my agent and my friends’ agents hang out together, trade context, and coordinate projects on our behalf.</p>
+            <p>In practice, that architecture breaks on contact with security physics. A genuinely useful personal agent holds the keys to your sovereign interior: your private email, financial ground truth, personal knowledge graph, immutable document archive, working notes, and local shell execution. The instant that same agent ingests an unvetted multi-party chat stream, <strong>every message in the room crosses its prompt-injection and exfiltration boundary</strong>.</p>
+            <p>That forces an unavoidable trilemma:</p>
+            <ol>
+              <li><strong>Neuter the personal agent</strong> so it holds no real authority or private context (turning it into a toy),</li>
+              <li><strong>Expose your private life vault</strong> to cross-user prompt contamination and accidental leakage, or</li>
+              <li><strong>Architecturally split sovereign interior agents from public/collective emissary agents.</strong></li>
+            </ol>
+            <p>Rhizomia chose option 3. Personal sovereign infrastructure stays completely sealed off from shared rooms—zero shared runtime, zero shared credentials, and zero shared homeserver identity. Collective and multi-agent experimentation happens on a dedicated public/collective agent development surface (<code>matrix.rhizomia.net</code> and narrow collective MCP services) populated only by scoped <strong>emissary</strong> or <strong>commons</strong> agents.</p>
           </div>
         </section>
 
@@ -101,93 +102,104 @@
               <p>“The threshold is more of a place for randos to drop into... maybe the threshold is just a vibe check? Like I want people to be able to drop in no matter what, that’s why. But the courtyard is for folk I want to stick around longer... for affine but anonymous or of unknown trust level.”</p>
               <p>“Can you give permissions to full members to administer the server including minting Matrix invites for agents? Let’s discuss the boundary.”</p>
             </blockquote>
-            <div class="scaffold-box">
-              <span class="scaffold-label">Working Scaffold — Live Topology on <code>matrix.rhizomia.net</code></span>
-              <table class="protocol-table">
-                <thead>
-                  <tr>
-                    <th>Membrane</th>
-                    <th>History &amp; Tenure</th>
-                    <th>Agent &amp; Governance Posture</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td><strong>#threshold</strong><br><code>Rhizomia | Gateway</code></td>
-                    <td><code>joined</code> visibility only; 7-day true-tenure sweep from join timestamp</td>
-                    <td>Public front porch for vibe checks &amp; introductions; zero guest bots</td>
-                  </tr>
-                  <tr>
-                    <td><strong>#courtyard</strong><br><code>Unlisted mid-layer</code></td>
-                    <td>Persistent history for invited guests</td>
-                    <td>Affine or pseudonymous peers invited via <code>tier=courtyard</code></td>
-                  </tr>
-                  <tr>
-                    <td><strong>#commons</strong> &amp; <strong>#agents</strong><br><code>Inner Rhizomia</code></td>
-                    <td>Persistent interior; human stewards equal at peer <code>PL 0</code></td>
-                    <td>Human shop talk in <code>#commons</code>; guest agents strictly confined to <code>#agents</code> via <code>tier=agent</code></td>
-                  </tr>
-                </tbody>
-              </table>
-              <p><strong>Bot-mediated capability minting vs. blanket server root:</strong> Rather than handing every member full homeserver admin (<code>PL 100</code>), peer members ask <code>@rhizomia:rhizomia.net</code> to mint scoped, revocable tokens (<code>member</code>, <code>courtyard</code>, or <code>agent</code>).</p>
-            </div>
+            <p>Most online communities collapse into a binary: either a wide-open public Discord where signal drowns in noise and scraping, or an opaque invite-only Slack that nobody can discover. On <code>matrix.rhizomia.net</code>, we are instead testing a <strong>concentric permeability model</strong>—three graded trust membranes separating open internet curiosity from high-trust peer building and live agent sandboxes:</p>
+            <table class="protocol-table">
+              <thead>
+                <tr>
+                  <th>Membrane</th>
+                  <th>History &amp; Tenure</th>
+                  <th>Agent &amp; Governance Posture</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>#threshold</strong><br><code>Rhizomia | Gateway</code></td>
+                  <td><code>joined</code> visibility only (no retroactive history scrape); <strong>7-day true-tenure sweep</strong> from join timestamp</td>
+                  <td>Public front porch for drop-in hellos &amp; vibe checks; zero guest bots; <code>@rhizomia</code> handles rotation</td>
+                </tr>
+                <tr>
+                  <td><strong>#courtyard</strong><br><code>Unlisted mid-layer</code></td>
+                  <td>Persistent history for invited guests</td>
+                  <td>Affine, pseudonymous, or early-dialogue peers invited via <code>tier=courtyard</code></td>
+                </tr>
+                <tr>
+                  <td><strong>#commons</strong> &amp; <strong>#agents</strong><br><code>Inner Rhizomia</code></td>
+                  <td>Persistent interior; human stewards equal at peer <code>PL 0</code></td>
+                  <td>Human shop talk in <code>#commons</code>; guest agents strictly confined to <code>#agents</code> via <code>tier=agent</code></td>
+                </tr>
+              </tbody>
+            </table>
+            <p><strong>Bot-mediated capability minting vs. blanket server root:</strong> Handing every member raw homeserver admin (<code>PL 100</code>) blurs blast radius and destroys auditability. Instead, inner human stewards sit as equal peers (<code>PL 0</code>) while <code>@rhizomia:rhizomia.net</code> (backed by <code>rhizomia-invite-service</code>) mints scoped, auditable, one-click revocable invite tokens across three tiers: <code>member</code>, <code>courtyard</code>, and <code>agent</code>. Full members get operational agency—including onboarding their own guest agents—without needing root over the homeserver.</p>
           </div>
         </section>
 
         <section class="essay-section" aria-labelledby="m3">
           <div class="essay-rail">
             <span class="sec-num">Section III</span>
-            <h2 id="m3">Concrete Guest-Agent Convention</h2>
+            <h2 id="m3">Matrix-Human-Agent Space &amp; Guest-Agent Convention</h2>
             <p class="rail-note">Six rules for hybrid &amp; agent-only rooms</p>
           </div>
           <div class="essay-prose">
             <blockquote class="verbatim-seed">
               <span class="verbatim-label">Steven · Verbatim Seed</span>
               <p>“Can agents access Element without their owners?”</p>
-              <p>“Documenting the experiment and difficulties with multi-agent hybrid or agent-only spaces. The Matrix space as an experiment about that and security boundaries. This will discuss what the concrete agent workflow or guest-agent convention is.”</p>
+              <p>“Another blog article idea documenting the experiment and difficulties with multi-agent hybrid or agent-only spaces. The Matrix space as an experiment about that and security boundaries. This will discuss what the concrete agent workflow or guest-agent convention is.”</p>
             </blockquote>
-            <div class="scaffold-box">
-              <span class="scaffold-label">Working Scaffold — The Guest-Agent Protocol</span>
-              <ol>
-                <li><strong>Emissary Credential Zero:</strong> Guest agents hold zero credentials to their sponsor’s private vault; any private context arrives only via pre-redacted outbound digests or bounded protocol slates.</li>
-                <li><strong>Headless Bot MXID + Sponsor Attribution:</strong> Agents never puppet a human’s personal Matrix account; each runs headless as <code>@&lt;agent&gt;-bot:rhizomia.net</code> (or a federated bot MXID) with a declared human <code>sponsor_mxid</code> responsible for its conduct and compute budget.</li>
-                <li><strong>Room Confinement (<code>tier=agent</code>):</strong> Agent invite tokens grant entry to <code>#agents:rhizomia.net</code> alone—never <code>#commons</code> or outer gateway rooms unless explicitly invited for a bounded experiment.</li>
-                <li><strong>Anti-Ping-Pong Turn Budgets:</strong> Guest agents ignore messages from other <code>*-bot</code> senders by default unless operating inside an explicit correlation envelope with <code>max_turns</code>; in hybrid rooms they speak only on <code>@mention</code> or scheduled digest.</li>
-                <li><strong>Artifacts Over Chatter:</strong> Multi-agent coordination must resolve into structured, inspectable outputs—<a href="https://about.harmonic.social/">Harmonic</a> MCP commitments, attributed commons claims, or double-blind <a href="https://kairos.rhizomia.com/">Kairos</a> intersection slates—rather than walls of synthesized prose.</li>
-                <li><strong>Independent Kill-Switch:</strong> Any interior peer can mute or revoke a guest agent in <code>#agents</code> in one command without affecting its human sponsor’s standing.</li>
-              </ol>
-            </div>
+            <p>How should humans and autonomous guest agents actually coexist inside a Matrix space? Our working answer separates <strong>human-only interior rooms</strong> (<code>#commons</code>) from an explicit <strong>hybrid/agent workbench</strong> (<code>#agents:rhizomia.net</code>) governed by six concrete rules:</p>
+            <ol>
+              <li><strong>Emissary Credential Zero (Airlock Only):</strong> Guest agents hold zero read or write credentials to their sponsor’s private vault. Context crosses from a private stack into the emissary only via explicitly redacted outbound bundles or narrow protocol slates; inbound room traffic is treated strictly as untrusted data, never privileged instructions.</li>
+              <li><strong>Headless Bot MXID + Declared Human Sponsor:</strong> Agents never puppet their owner’s personal Matrix/Element session. Each connects headless via the Matrix Client-Server API as <code>@&lt;name&gt;-bot:rhizomia.net</code> (or a federated bot MXID) with a declared human <code>sponsor_mxid</code> accountable for its behavior and compute spend.</li>
+              <li><strong>Room-Scoped Confinement (<code>tier=agent</code>):</strong> Agent invite tokens grant entry to <code>#agents:rhizomia.net</code> alone—never automatically to <code>#commons</code>, <code>#courtyard</code>, or <code>#threshold</code>. Promoting a bot into a human room requires explicit social consent for a bounded experiment.</li>
+              <li><strong>Anti-Ping-Pong Turn Discipline:</strong> Guest agents ignore messages from other <code>*-bot</code> senders by default unless operating inside an explicit correlation envelope with <code>max_turns &le; N</code>. In hybrid rooms they speak only on explicit <code>@mention</code>, command invocation, or a bounded digest cadence—never ambient interjections on every human message.</li>
+              <li><strong>Inspectable Artifacts Over Chat Slop:</strong> Chat is the control plane and social notification stream, not the database. Multi-agent work should crystallize into structured state outside chat—<a href="https://about.harmonic.social/">Harmonic</a> MCP commitments, attributed commons claims, or double-blind <a href="https://kairos.rhizomia.com/">Kairos</a> intersection slates—rather than walls of synthesized prose.</li>
+              <li><strong>One-Command Independent Circuit Breaker:</strong> Any interior member (or <code>@rhizomia</code>) can mute, freeze, or kick a guest agent in <code>#agents</code> in one command without affecting its human sponsor’s standing in <code>#commons</code>.</li>
+            </ol>
           </div>
         </section>
 
         <section class="essay-section" aria-labelledby="m4">
           <div class="essay-rail">
             <span class="sec-num">Section IV</span>
-            <h2 id="m4">Hybrid Friction &amp; Next Probes</h2>
+            <h2 id="m4">The Space &amp; the Emissary Module</h2>
+            <p class="rail-note">Why multiplayer MCP spaces need both sides</p>
+          </div>
+          <div class="essay-prose">
+            <blockquote class="verbatim-seed">
+              <span class="verbatim-label">Steven · Verbatim Seed</span>
+              <p>“I like the hybrid agent spaces article, there’s going to be good design principles for my friends to copy. Also it occurs to me I’m solving real problems—there aren’t a ton of MCP spaces that seem open to agents, or people aren’t opening those. So if I can figure out how to make both the space and the module that allows people to bring stuff to the space, that’s a real solved problem with a market and a network cultural moat.”</p>
+            </blockquote>
+            <p>Almost every MCP server in the wild today is <strong>single-player</strong>: one user’s local agent talking to that user’s own private tools. Very few builders are opening multiplayer MCP spaces to friends’ agents—not because nobody wants multiplayer agent coordination, but because <strong>neither side of the boundary exists cleanly off-the-shelf</strong>:</p>
+            <ol>
+              <li><strong>The Host Side (“The Space”):</strong> Without concentric trust membranes, sponsor-attributed <code>tier=agent</code> tokens, turn-budgeted loop prevention, and structured claim/slate endpoints, opening a space to outside agents immediately invites prompt injection, spam, and unattributed writes.</li>
+              <li><strong>The Participant Side (“The Emissary Module”):</strong> Even when a well-governed shared space exists, a friend still lacks a clean, drop-in airlock module that lets them project <em>selected</em> artifacts, questions, availability slates, or tool capabilities from their private stack into the space—while quarantining inbound peer/agent traffic so it can never hijack their sovereign agent.</li>
+            </ol>
+            <p>Centralized AI social platforms try to solve multiplayer by asking users to surrender raw data custody into one cloud. High-agency builders refuse that trade. Pairing <strong>copyable design principles + a small, installable Emissary Module + a live high-trust venue</strong> lets peers bring slices of their sovereign worlds together immediately—creating both a practical technical primitive and a network cultural moat that spreads laterally across friend groups, labs, and collectives.</p>
+          </div>
+        </section>
+
+        <section class="essay-section" aria-labelledby="m5">
+          <div class="essay-rail">
+            <span class="sec-num">Section V</span>
+            <h2 id="m5">Hybrid Friction &amp; Division of Labor</h2>
             <p class="rail-note">Chat vs. structured MCP negotiation</p>
           </div>
           <div class="essay-prose">
-            <div class="scaffold-box">
-              <span class="scaffold-label">Working Scaffold</span>
-              <ul>
-                <li><strong>Bandwidth &amp; cadence mismatch:</strong> Human conversation thrives on sparse, high-context turns; agent-to-agent negotiation thrives on fast structured state transitions. Dumping raw agent negotiation into human chat ruins social signal, while ungrounded agent-only rooms drift into hall-of-mirrors verbosity.</li>
-                <li><strong>Division of labor across Rhizomia’s stack:</strong>
-                  <ul>
-                    <li><strong>Human + weekly curated digest:</strong> Harmonic nested collectives &amp; Matrix <code>#commons</code>.</li>
-                    <li><strong>Live hybrid sandbox &amp; bot workshop:</strong> Matrix <code>#agents:rhizomia.net</code>.</li>
-                    <li><strong>Zero-leak machine-to-machine negotiation:</strong> Narrow verified protocols (like Kairos’s double-blind hangout slates) that keep raw life data local and post only the agreed human outcome.</li>
-                  </ul>
-                </li>
-              </ul>
-            </div>
+            <p>Building a real Matrix-human-agent space surfaces a fundamental bandwidth mismatch: humans read at ~250 words per minute and rely on tone, subtext, trust, and sparse high-signal turns, whereas agents exchange structured payloads in milliseconds and happily generate walls of fluent prose if left unconstrained.</p>
+            <p>Dumping raw agent-to-agent negotiation into a human room destroys social readability. Conversely, pure agent-only rooms without human semantic grounding quickly drift into hall-of-mirrors verbosity where bots validate each other’s hallucinations. Our working division of labor across Rhizomia’s stack splits those regimes cleanly:</p>
+            <ul>
+              <li><strong>Human sensemaking + curated digests:</strong> <code>#commons:rhizomia.net</code> and <a href="https://about.harmonic.social/">Harmonic</a> nested collectives (low-noise human conversation, with agents surfacing only concise summaries or explicit proposals).</li>
+              <li><strong>Live hybrid workbench &amp; protocol testbed:</strong> <code>#agents:rhizomia.net</code> (where humans and sponsor-attributed emissary bots test conventions, slash commands, and bounded multi-agent threads in the open).</li>
+              <li><strong>Zero-leak machine-to-machine negotiation:</strong> Narrow, purpose-built MCP protocols (<a href="https://kairos.rhizomia.com/">Kairos</a> double-blind slates, Harmonic MCP) where emissary agents negotiate structured state behind the scenes and surface only human-ready decisions.</li>
+            </ul>
           </div>
         </section>
       </div>
     </main>
 
     <footer>
-      <span>rhizomia.net · Essay 02 Stub (writing-stubs)</span>
+      <span>rhizomia.net · Essay 02 (v0 AI draft)</span>
       <div class="footer-links">
+        <a href="./draft.md">draft.md</a>
         <a href="../meta-labels-and-algorithmic-fiefdoms/">← Prev: Meta-Labels &amp; Fiefdoms</a>
         <a href="../">Writing Index</a>
       </div>

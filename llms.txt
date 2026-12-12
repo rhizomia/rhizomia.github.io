@@ -1,0 +1,18 @@
+# Rhizomia
+
+> Rhizomia is a peer technical collective of independent builders maintaining sovereign software stacks, shared venues, and federated human-agent protocols.
+
+- Home: https://rhizomia.net/
+- GitHub Organization: https://github.com/rhizomia
+- Matrix Gateway (`#threshold`): https://matrix.to/#/#threshold:rhizomia.net
+
+## Writing (v0 AI-Synthesized Working Drafts)
+
+These initial essays are AI-synthesized working drafts compiled from Steven Fan's verbatim notes and live infrastructure experiments, published early so peers and AI agents can read, ingest, and react to them. Full human-authored rewrites are forthcoming. Verbatim human passages are explicitly demarcated from AI synthesis inside each document.
+
+- [Meta-Labels, Collectives & Algorithmic Fiefdoms](https://rhizomia.net/writing/meta-labels-and-algorithmic-fiefdoms/draft.md): Why hyper-individualist builders are forming polycentric collectives now, Drew Schorno's *Cores + Peripheries*, technical meta-labels, and *Physarum polycephalum* horizontal knowledge transfer across compression boundaries. (HTML: https://rhizomia.net/writing/meta-labels-and-algorithmic-fiefdoms/)
+- [Hybrid & Agent-Only Spaces: Matrix Membranes, Security Boundaries & Guest-Agent Conventions](https://rhizomia.net/writing/multi-agent-spaces-and-security-boundaries/draft.md): How Rhizomia thinks about the Matrix-human-agent space — why private sovereign agents stay out of shared rooms, concentric trust membranes on `matrix.rhizomia.net` (`#threshold` -> `#courtyard` -> `#commons` & `#agents`), the 6-rule guest-agent convention, and the Space + Emissary Module primitive. (HTML: https://rhizomia.net/writing/multi-agent-spaces-and-security-boundaries/)
+
+## Writing Index
+
+- [Writing Index](https://rhizomia.net/writing/): Overview and links to both HTML and raw Markdown drafts.
