@@ -1516,9 +1516,13 @@
     destroy: function () {
       destroyed = true;
       if (rafId) cancelAnimationFrame(rafId);
+      if (tunerTimer) clearInterval(tunerTimer);
       if (io) io.disconnect();
       if (introEl && onPtrMove) introEl.removeEventListener("pointermove", onPtrMove);
       if (toggleBtn) toggleBtn.removeEventListener("click", onToggleClick);
+      if (tunerBtn && onTunerToggle) tunerBtn.removeEventListener("click", onTunerToggle);
+      if (onTunerKey) window.removeEventListener("keydown", onTunerKey);
+      if (tunerPanel && tunerPanel.parentNode) tunerPanel.parentNode.removeChild(tunerPanel);
       if (mqDark && mqDark.removeEventListener) mqDark.removeEventListener("change", onMqChange);
     }
   };
@@ -1527,6 +1531,223 @@
   var rafId = 0;
   var io = null;
   var onPtrMove = null;
+  var tunerBtn = document.getElementById("plasmodium-toggle");
+  var tunerPanel = null;
+  var tunerTimer = 0;
+  var onTunerToggle = null;
+  var onTunerKey = null;
+
+  var DEFAULT_CFG = {};
+  for (var dk in CFG) {
+    if (Object.prototype.hasOwnProperty.call(CFG, dk)) DEFAULT_CFG[dk] = CFG[dk];
+  }
+
+  var TUNER_GROUPS = [
+    {
+      title: "Proportions & Channels",
+      items: [
+        { key: "syncytia", label: "Syncytia (K)", min: 1, max: 4, step: 1, digits: 0 },
+        { key: "ks", label: "Sharpness (ks)", min: 10.0, max: 40.0, step: 0.25, digits: 2 },
+        { key: "dChan", label: "Channel Gap", min: 0.015, max: 0.55, step: 0.005, digits: 3 },
+        { key: "rad0", label: "Inner Bulb r₀", min: 0.08, max: 0.36, step: 0.003, digits: 3 },
+        { key: "rad1", label: "Middle Bulb r₁", min: 0.08, max: 0.36, step: 0.003, digits: 3 },
+        { key: "rad2", label: "Outer Bulb r₂", min: 0.08, max: 0.38, step: 0.003, digits: 3 },
+        { key: "waistInner", label: "Inner Waist", min: 0.04, max: 0.22, step: 0.002, digits: 3 },
+        { key: "waistOuter", label: "Outer Waist", min: 0.04, max: 0.22, step: 0.002, digits: 3 }
+      ]
+    },
+    {
+      title: "3-Shell Hyperbolic Lattice",
+      items: [
+        { key: "rho0", label: "Shell 0 ρ₀", min: 0.18, max: 0.80, step: 0.01, digits: 2 },
+        { key: "rho1", label: "Shell 1 ρ₁", min: 0.65, max: 1.45, step: 0.01, digits: 2 },
+        { key: "rho2", label: "Shell 2 ρ₂", min: 1.20, max: 2.25, step: 0.01, digits: 2 },
+        { key: "midTwistDeg", label: "Mid Stagger (°)", min: -30.0, max: 60.0, step: 0.5, digits: 1 }
+      ]
+    },
+    {
+      title: "Ink, Taper & Cytoplasm",
+      items: [
+        { key: "darkAlpha", label: "Dark Opacity", min: 0.15, max: 1.0, step: 0.01, digits: 2 },
+        { key: "lightAlpha", label: "Light Opacity", min: 0.20, max: 1.0, step: 0.01, digits: 2 },
+        { key: "washMin", label: "Outer Wash Min", min: 0.0, max: 0.90, step: 0.01, digits: 2 },
+        { key: "rimStart", label: "Rim Fade Start", min: 0.65, max: 0.97, step: 0.005, digits: 3 },
+        { key: "endoStrength", label: "Endoplasm Pulse", min: 0.0, max: 0.45, step: 0.01, digits: 2 }
+      ]
+    },
+    {
+      title: "Metabolism, Acyclicity & Motion",
+      items: [
+        { key: "baseBudget", label: "Core Budget", min: 4.0, max: 15.0, step: 0.05, digits: 2 },
+        { key: "bridgeKappa", label: "Bridge Cost κ", min: 0.10, max: 1.20, step: 0.01, digits: 2 },
+        { key: "cyclePenalty", label: "Cycle Penalty", min: 0.0, max: 80.0, step: 1.0, digits: 0 },
+        { key: "peripheryPenalty", label: "Periphery Pen.", min: 0.0, max: 5.0, step: 0.1, digits: 1 },
+        { key: "vacuumDrive", label: "Vacuum Pull", min: 0.4, max: 5.0, step: 0.05, digits: 2 },
+        { key: "simSpeed", label: "Foraging Speed", min: 0.0, max: 2.5, step: 0.05, digits: 2 },
+        { key: "driftSpeed", label: "Rotation Drift", min: -0.06, max: 0.06, step: 0.001, digits: 3 },
+        { key: "swayAmp", label: "Möbius Sway", min: 0.0, max: 0.10, step: 0.002, digits: 3 },
+        { key: "smoothTau", label: "C¹ Filter τ (s)", min: 0.06, max: 0.60, step: 0.01, digits: 2 },
+        { key: "mouseGain", label: "Mouse Energy", min: 0.0, max: 2.5, step: 0.05, digits: 2 }
+      ]
+    }
+  ];
+
+  function ensureTunerMounted() {
+    if (tunerPanel) return tunerPanel;
+    tunerPanel = document.createElement("aside");
+    tunerPanel.className = "plasmodium-tuner";
+    tunerPanel.id = "plasmodium-tuner";
+    tunerPanel.setAttribute("aria-label", "The Plasmodium live parameters");
+    tunerPanel.hidden = true;
+
+    var head = document.createElement("div");
+    head.className = "pt-head";
+    var title = document.createElement("span");
+    title.className = "pt-title";
+    title.textContent = "The Plasmodium · H²";
+    var actions = document.createElement("div");
+    actions.className = "pt-actions";
+
+    var oatBtn = document.createElement("button");
+    oatBtn.type = "button";
+    oatBtn.className = "pt-btn";
+    oatBtn.textContent = "Drop Oat";
+    oatBtn.title = "Drop an oat flake on the Poincaré disk";
+
+    var rstBtn = document.createElement("button");
+    rstBtn.type = "button";
+    rstBtn.className = "pt-btn";
+    rstBtn.textContent = "↺ Reset";
+    rstBtn.title = "Reset all parameters to default";
+
+    var closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "pt-btn";
+    closeBtn.textContent = "✕";
+    closeBtn.setAttribute("aria-label", "Close Plasmodium tuner");
+
+    actions.appendChild(oatBtn);
+    actions.appendChild(rstBtn);
+    actions.appendChild(closeBtn);
+    head.appendChild(title);
+    head.appendChild(actions);
+
+    var sub = document.createElement("div");
+    sub.className = "pt-sub";
+    sub.textContent =
+      "Physarum polycephalum (acellular syncytial slime mold, not the apicomplexan parasite) foraging on the Poincaré disk.";
+
+    var body = document.createElement("div");
+    body.className = "pt-body";
+    var controls = [];
+
+    for (var g = 0; g < TUNER_GROUPS.length; g++) {
+      var grp = TUNER_GROUPS[g];
+      var gEl = document.createElement("div");
+      gEl.className = "pt-group";
+      var gTitle = document.createElement("div");
+      gTitle.className = "pt-group-title";
+      gTitle.textContent = grp.title;
+      gEl.appendChild(gTitle);
+
+      for (var s = 0; s < grp.items.length; s++) {
+        (function (spec) {
+          var row = document.createElement("div");
+          row.className = "pt-row";
+          var lbl = document.createElement("label");
+          lbl.textContent = spec.label;
+          var rng = document.createElement("input");
+          rng.type = "range";
+          rng.min = String(spec.min);
+          rng.max = String(spec.max);
+          rng.step = String(spec.step);
+          rng.value = String(CFG[spec.key]);
+          var valEl = document.createElement("span");
+          valEl.className = "pt-val";
+          valEl.textContent = Number(CFG[spec.key]).toFixed(spec.digits);
+
+          rng.addEventListener("input", function () {
+            var v = parseFloat(rng.value);
+            if (!isFinite(v)) return;
+            var patch = {};
+            patch[spec.key] = v;
+            window.__PLASMODIUM__.setConfig(patch);
+            valEl.textContent = Number(CFG[spec.key]).toFixed(spec.digits);
+          });
+          row.appendChild(lbl);
+          row.appendChild(rng);
+          row.appendChild(valEl);
+          gEl.appendChild(row);
+          controls.push({ spec: spec, rng: rng, valEl: valEl });
+        })(grp.items[s]);
+      }
+      body.appendChild(gEl);
+    }
+
+    var foot = document.createElement("div");
+    foot.className = "pt-foot";
+    var statEl = document.createElement("span");
+    statEl.textContent = "β₁ = 0 · 30/30 spores";
+    var hintEl = document.createElement("span");
+    hintEl.textContent = "__PLASMODIUM__";
+    foot.appendChild(statEl);
+    foot.appendChild(hintEl);
+
+    tunerPanel.appendChild(head);
+    tunerPanel.appendChild(sub);
+    tunerPanel.appendChild(body);
+    tunerPanel.appendChild(foot);
+    document.body.appendChild(tunerPanel);
+
+    function updateTelemetry() {
+      if (tunerPanel.hidden || !window.__PLASMODIUM__) return;
+      var L = window.__PLASMODIUM__.ledger();
+      statEl.textContent =
+        "β₁ = " + L.firstBettiNumber + " · " + L.colonizedVertices + " spores · E = " + L.collectiveEnergy.toFixed(2);
+    }
+    tunerTimer = setInterval(updateTelemetry, 500);
+
+    oatBtn.addEventListener("click", function () {
+      var ang = Math.random() * Math.PI * 2.0;
+      var rad = 0.25 + 0.45 * Math.random();
+      window.__PLASMODIUM__.dropOatFlake(rad * Math.cos(ang), rad * Math.sin(ang));
+    });
+
+    rstBtn.addEventListener("click", function () {
+      window.__PLASMODIUM__.setConfig(DEFAULT_CFG);
+      for (var c = 0; c < controls.length; c++) {
+        var item = controls[c];
+        item.rng.value = String(CFG[item.spec.key]);
+        item.valEl.textContent = Number(CFG[item.spec.key]).toFixed(item.spec.digits);
+      }
+      updateTelemetry();
+    });
+
+    closeBtn.addEventListener("click", function () {
+      tunerPanel.hidden = true;
+      if (tunerBtn) tunerBtn.setAttribute("aria-expanded", "false");
+    });
+
+    return tunerPanel;
+  }
+
+  if (tunerBtn) {
+    onTunerToggle = function () {
+      var panelEl = ensureTunerMounted();
+      var nextOpen = panelEl.hidden;
+      panelEl.hidden = !nextOpen;
+      tunerBtn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+    };
+    tunerBtn.addEventListener("click", onTunerToggle);
+
+    onTunerKey = function (ev) {
+      if (ev.key === "Escape" && tunerPanel && !tunerPanel.hidden) {
+        tunerPanel.hidden = true;
+        tunerBtn.setAttribute("aria-expanded", "false");
+      }
+    };
+    window.addEventListener("keydown", onTunerKey);
+  }
 
   renderHook = function () {
     if (!destroyed) renderAt(wallTime);
