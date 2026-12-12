@@ -713,6 +713,18 @@
   var targetPtrAmp = 0.0;
   var simTime = Math.random() * 40.0;
 
+  // Persistent visible consumable oat crumbs anchored on the Poincare agar substrate
+  var MAX_OATS = 4;
+  var oatBaseX = new Float32Array(MAX_OATS);
+  var oatBaseY = new Float32Array(MAX_OATS);
+  var oatCurX = new Float32Array(MAX_OATS);
+  var oatCurY = new Float32Array(MAX_OATS);
+  var oatMass = new Float32Array(MAX_OATS);
+  var oatAge = new Float32Array(MAX_OATS);
+  var oatEngulfByCore = new Float32Array(MAX_K);
+  var baseCoordTmp = new Float32Array(2);
+  var nextOatSlot = 0;
+
   function stepSub(dt) {
     simTime += dt;
     var t = simTime;
@@ -722,23 +734,54 @@
 
     updateSoftReach();
 
-    // 1. Fast empty-space colonization drive U_i across all active syncytia
+    // 1. Fast empty-space colonization drive U_i + chemotactic oat-crumb pull across all active syncytia
     for (var vi2 = 0; vi2 < N; vi2++) {
       var occV = 0.0;
       for (var ok0 = 0; ok0 < kAct; ok0++) occV += mass[ok0][vi2] * reach[ok0][vi2];
-      var emptyDrive = CFG.vacuumDrive * smooth01((0.37 - occV) / 0.24);
+      var oatVacPull = 0.0;
+      for (var oi0 = 0; oi0 < MAX_OATS; oi0++) {
+        if (oatMass[oi0] > 0.003) {
+          var dO0 = hypDist(curX[vi2], curY[vi2], oatCurX[oi0], oatCurY[oi0]);
+          oatVacPull += 2.6 * oatMass[oi0] * Math.exp(-2.1 * dO0 * dO0);
+        }
+      }
+      var emptyDrive = CFG.vacuumDrive * smooth01((0.37 - occV) / 0.24) + oatVacPull;
       var diffSum = 0.0;
       var nbV = adj[vi2];
       for (var dIdx = 0; dIdx < nbV.length; dIdx++) {
         diffSum += vacuum[nbV[dIdx].to] - vacuum[vi2];
       }
       var nv = vacuum[vi2] + dt * (emptyDrive + 0.26 * diffSum - 0.35 * occV * vacuum[vi2]);
-      nextVacuum[vi2] = nv < 0.18 ? 0.18 : nv > 2.15 ? 2.15 : nv;
+      nextVacuum[vi2] = nv < 0.18 ? 0.18 : nv > 2.45 ? 2.45 : nv;
     }
     for (var vi3 = 0; vi3 < N; vi3++) vacuum[vi3] = nextVacuum[vi3];
 
-    // 2. Nutrient field = colonization vacuum + gentle traveling foraging wave + pointer energy
+    // 2. Nutrient field = colonization vacuum + gentle traveling foraging wave + pointer + oat crumbs
     var pw = smooth01(ptrAmp / 0.14);
+    for (var ek0 = 0; ek0 < MAX_K; ek0++) oatEngulfByCore[ek0] = 0.0;
+
+    for (var oi1 = 0; oi1 < MAX_OATS; oi1++) {
+      if (oatMass[oi1] <= 0.003) {
+        oatMass[oi1] = 0.0;
+        continue;
+      }
+      oatAge[oi1] += dt;
+      var totEngulf = 0.0;
+      for (var niO = 0; niO < N; niO++) {
+        var dO1 = hypDist(curX[niO], curY[niO], oatCurX[oi1], oatCurY[oi1]);
+        var kContact = Math.exp(-2.6 * dO1 * dO1);
+        if (kContact > 0.01) {
+          for (var ckO = 0; ckO < kAct; ckO++) {
+            var cAmt = mass[ckO][niO] * reach[ckO][niO] * kContact;
+            totEngulf += cAmt;
+            oatEngulfByCore[ckO] += cAmt * oatMass[oi1];
+          }
+        }
+      }
+      var digestRate = 0.024 + 0.36 * totEngulf;
+      oatMass[oi1] = Math.max(0.0, oatMass[oi1] * (1.0 - Math.min(0.5, dt * digestRate)));
+    }
+
     for (var i = 0; i < N; i++) {
       var th = nodeTheta[i];
       var rg = nodeRing[i];
@@ -751,9 +794,16 @@
         var dPtr = hypDist(curX[i], curY[i], ptrX, ptrY);
         pBoost = pw * ptrAmp * 1.15 * Math.exp(-1.05 * dPtr * dPtr);
       }
+      var oatBoost = 0.0;
+      for (var oi2 = 0; oi2 < MAX_OATS; oi2++) {
+        if (oatMass[oi2] > 0.003) {
+          var dO2 = hypDist(curX[i], curY[i], oatCurX[oi2], oatCurY[oi2]);
+          oatBoost += 2.85 * oatMass[oi2] * Math.exp(-1.65 * dO2 * dO2);
+        }
+      }
       nutr[i] = Math.max(
         0.15,
-        (0.60 + 1.15 * vacuum[i] + wave + pBoost) * (1.0 - 0.48 * fatigue[i])
+        (0.60 + 1.15 * vacuum[i] + wave + pBoost + oatBoost) * (1.0 - 0.48 * fatigue[i])
       );
     }
 
@@ -812,7 +862,8 @@
       var canopyCap = equalShare * (0.34 + 0.78 * vascFeedBuf[bk]);
       if (pPen > 0.05 && organicTarget > canopyCap) organicTarget = canopyCap;
       var ptrBonus = pw > 0.0001 ? pw * ptrAmp * (2.85 * (corePtrShare[bk] / ptrSum) + 0.20) : 0.0;
-      var targetB = organicTarget + ptrBonus;
+      var oatFeedBonus = 2.65 * oatEngulfByCore[bk];
+      var targetB = organicTarget + ptrBonus + oatFeedBonus;
       budgets[bk] += dt * (0.38 + 0.55 * pw) * (targetB - budgets[bk]);
     }
 
@@ -1144,6 +1195,8 @@
     "uniform vec4 u_ptr;" +
     "uniform vec4 u_view;" +
     "uniform vec4 u_tune;" +
+    "uniform vec4 u_oats[4];" +
+    "uniform vec4 u_oatCol;" +
     "float hypDist(vec2 u, float u2, vec2 q) {" +
     "  float q2 = dot(q, q);" +
     "  vec2 diff = u - q;" +
@@ -1227,7 +1280,34 @@
     "  float shuttle = 0.5 + 0.5 * sin(u_ptr.w * 1.20 - r * 5.6);" +
     "  float density = (1.0 - u_tune.y) + u_tune.y * endo * (0.64 + 0.36 * shuttle);" +
     "  float mask = silhouette * density * u_ink.a;" +
-    "  gl_FragColor = vec4(u_ink.rgb * mask, mask);" +
+    "  float oatAA = max(0.004, u_view.x * (2.1 / max(0.18, 1.0 - u2)));" +
+    "  float oatA = 0.0;" +
+    "  float oatKern = 0.0;" +
+    "  float oatGlow = 0.0;" +
+    "  for (int k = 0; k < 4; k++) {" +
+    "    vec4 ob = u_oats[k];" +
+    "    if (ob.z > 0.003) {" +
+    "      float dO = hypDist(u, u2, ob.xy);" +
+    "      float popIn = smoothstep(0.0, 0.22, ob.w);" +
+    "      float rO = 0.074 * sqrt(ob.z) * popIn;" +
+    "      float body = 1.0 - smoothstep(max(0.0, rO - oatAA), rO + oatAA, dO);" +
+    "      float kern = 1.0 - smoothstep(0.0, max(0.004, rO * 0.58), dO);" +
+    "      float ph = fract(ob.w * 0.48);" +
+    "      float rRing = rO + 0.25 * ph;" +
+    "      float scent = (1.0 - ph) * exp(-210.0 * (dO - rRing) * (dO - rRing)) * ob.z * popIn;" +
+    "      oatA = max(oatA, min(1.0, (0.92 * body + 0.32 * scent) * rim));" +
+    "      oatKern = max(oatKern, kern * body);" +
+    "      oatGlow += ob.z * popIn * exp(-9.5 * dO * dO);" +
+    "    }" +
+    "  }" +
+    "  vec3 baseRgb = u_ink.rgb;" +
+    "  vec3 oatRgb = mix(u_oatCol.rgb, min(vec3(1.0), u_oatCol.rgb * 1.24 + vec3(0.10)), oatKern);" +
+    "  float effOatA = oatA * (1.0 - 0.32 * silhouette);" +
+    "  float absorbTint = clamp(0.28 * oatGlow * silhouette, 0.0, 0.42);" +
+    "  vec3 bodyRgb = mix(baseRgb, oatRgb, absorbTint);" +
+    "  float outA = mask + effOatA * (1.0 - mask);" +
+    "  vec3 outRgb = bodyRgb * mask * (1.0 - effOatA) + oatRgb * effOatA;" +
+    "  gl_FragColor = vec4(min(outRgb, vec3(outA)), outA);" +
     "}";
 
   function compile(type, src) {
@@ -1278,11 +1358,14 @@
   var uPtrLoc = gl.getUniformLocation(prog, "u_ptr");
   var uViewLoc = gl.getUniformLocation(prog, "u_view");
   var uTuneLoc = gl.getUniformLocation(prog, "u_tune");
+  var uOatsLoc = gl.getUniformLocation(prog, "u_oats[0]");
+  var uOatColLoc = gl.getUniformLocation(prog, "u_oatCol");
 
   var nodeGeoUniforms = new Float32Array(N * 3);
   var nodeAmpUniforms = new Float32Array(N * 4);
   var edgeGeoUniforms = new Float32Array(M * 4);
   var edgeAmpUniforms = new Float32Array(M * 4);
+  var oatUniforms = new Float32Array(MAX_OATS * 4);
   var pullTmp = new Float32Array(2);
 
   var mobX = 0.0;
@@ -1351,6 +1434,31 @@
       edgeAmpUniforms[o4 + 2] = dispEdgeAmp[2][e];
       edgeAmpUniforms[o4 + 3] = dispEdgeAmp[3][e];
     }
+
+    for (var oi3 = 0; oi3 < MAX_OATS; oi3++) {
+      var oOff = oi3 * 4;
+      if (oatMass[oi3] > 0.003) {
+        mobiusTransform(oatBaseX[oi3], oatBaseY[oi3], cosT, sinT, ax, ay, oatCurX, oatCurY, oi3);
+        oatUniforms[oOff] = oatCurX[oi3];
+        oatUniforms[oOff + 1] = oatCurY[oi3];
+        oatUniforms[oOff + 2] = oatMass[oi3];
+        oatUniforms[oOff + 3] = oatAge[oi3];
+      } else {
+        oatUniforms[oOff + 2] = 0.0;
+        oatUniforms[oOff + 3] = 0.0;
+      }
+    }
+  }
+
+  function viewToBaseCoords(vx, vy, outArr) {
+    var driftTheta = CFG.driftSpeed * wallTime;
+    var cosT = Math.cos(driftTheta);
+    var sinT = Math.sin(driftTheta);
+    var ax = CFG.swayAmp * Math.cos(wallTime * 0.068) + mobX;
+    var ay = CFG.swayAmp * Math.sin(wallTime * 0.054) + mobY;
+    mobiusPullback(vx, vy, ax, ay, pullTmp);
+    outArr[0] = pullTmp[0] * cosT + pullTmp[1] * sinT;
+    outArr[1] = -pullTmp[0] * sinT + pullTmp[1] * cosT;
   }
 
   function renderAt(t) {
@@ -1376,11 +1484,14 @@
     gl.uniform4f(uPtrLoc, ptrX, ptrY, ptrAmp, t);
     gl.uniform4f(uViewLoc, pxScale, CFG.ks, CFG.dChan, CFG.washMin);
     gl.uniform4f(uTuneLoc, CFG.rimStart, CFG.endoStrength, CFG.waistInner, CFG.waistOuter);
+    gl.uniform4fv(uOatsLoc, oatUniforms);
 
     if (isDark) {
+      gl.uniform4f(uOatColLoc, 0.86, 0.65, 0.35, 1.0);
       if (isRed) gl.uniform4f(uInkLoc, 0.31, 0.19, 0.19, Math.min(1.0, CFG.darkAlpha + 0.01));
       else gl.uniform4f(uInkLoc, 0.255, 0.205, 0.214, CFG.darkAlpha);
     } else {
+      gl.uniform4f(uOatColLoc, 0.78, 0.43, 0.20, 1.0);
       if (isRed) gl.uniform4f(uInkLoc, 0.905, 0.808, 0.785, CFG.lightAlpha);
       else gl.uniform4f(uInkLoc, 0.892, 0.828, 0.808, CFG.lightAlpha);
     }
@@ -1472,19 +1583,77 @@
       };
     },
     dropOatFlake: function (x, y) {
-      var px = typeof x === "number" ? x : 0.0;
-      var py = typeof y === "number" ? y : 0.0;
+      var px;
+      var py;
+      if (typeof x === "number" && typeof y === "number" && isFinite(x) && isFinite(y)) {
+        px = x;
+        py = y;
+      } else {
+        // Pick a contested negative-space channel or open bay so branches visibly reach out & engulf it
+        var bestScore = -1e9;
+        px = 0.28;
+        py = -0.18;
+        for (var cand = 0; cand < 12; cand++) {
+          var ang = Math.random() * Math.PI * 2.0;
+          var rad = 0.18 + 0.48 * Math.random();
+          var cx = rad * Math.cos(ang);
+          var cy = rad * Math.sin(ang);
+          var nearBulbs = 0.0;
+          for (var ni3 = 0; ni3 < N; ni3++) {
+            var dn = hypDist(cx, cy, curX[ni3], curY[ni3]);
+            var nOcc =
+              dispNodeAmp[0][ni3] +
+              dispNodeAmp[1][ni3] +
+              dispNodeAmp[2][ni3] +
+              dispNodeAmp[3][ni3];
+            nearBulbs += nOcc * Math.exp(-4.5 * dn * dn);
+          }
+          var oatCrowding = 0.0;
+          for (var eo = 0; eo < MAX_OATS; eo++) {
+            if (oatMass[eo] > 0.05) {
+              var dPrev = hypDist(cx, cy, oatCurX[eo], oatCurY[eo]);
+              oatCrowding += Math.exp(-3.0 * dPrev * dPrev);
+            }
+          }
+          var sc = -nearBulbs - 2.5 * oatCrowding - 0.35 * rad;
+          if (sc > bestScore) {
+            bestScore = sc;
+            px = cx;
+            py = cy;
+          }
+        }
+      }
       var r2 = px * px + py * py;
-      if (r2 > 0.72) {
-        var s = Math.sqrt(0.72 / r2);
+      if (r2 > 0.68) {
+        var s = Math.sqrt(0.68 / r2);
         px *= s;
         py *= s;
       }
+      // Pick empty slot first, otherwise overwrite oldest/smallest crumb
+      var slot = -1;
+      for (var sl = 0; sl < MAX_OATS; sl++) {
+        if (oatMass[sl] <= 0.02) {
+          slot = sl;
+          break;
+        }
+      }
+      if (slot < 0) {
+        slot = nextOatSlot;
+        nextOatSlot = (nextOatSlot + 1) % MAX_OATS;
+      }
+      viewToBaseCoords(px, py, baseCoordTmp);
+      oatBaseX[slot] = baseCoordTmp[0];
+      oatBaseY[slot] = baseCoordTmp[1];
+      oatCurX[slot] = px;
+      oatCurY[slot] = py;
+      oatMass[slot] = 1.0;
+      oatAge[slot] = 0.0;
+
       targetPtrX = px;
       targetPtrY = py;
-      targetPtrAmp = 1.45;
+      targetPtrAmp = 0.95;
       renderHook();
-      return "Energy + oat flake injected at Poincare disk (" + px.toFixed(2) + ", " + py.toFixed(2) + ").";
+      return "Dropped visible oat crumb at Poincare disk (" + px.toFixed(2) + ", " + py.toFixed(2) + ").";
     },
     getConfig: function () {
       var out = {};
@@ -1519,6 +1688,7 @@
       if (tunerTimer) clearInterval(tunerTimer);
       if (io) io.disconnect();
       if (introEl && onPtrMove) introEl.removeEventListener("pointermove", onPtrMove);
+      if (introEl && onIntroClick) introEl.removeEventListener("click", onIntroClick);
       if (toggleBtn) toggleBtn.removeEventListener("click", onToggleClick);
       if (tunerBtn && onTunerToggle) tunerBtn.removeEventListener("click", onTunerToggle);
       if (onTunerKey) window.removeEventListener("keydown", onTunerKey);
@@ -1531,6 +1701,7 @@
   var rafId = 0;
   var io = null;
   var onPtrMove = null;
+  var onIntroClick = null;
   var tunerBtn = document.getElementById("plasmodium-toggle");
   var tunerPanel = null;
   var tunerTimer = 0;
@@ -1635,7 +1806,7 @@
     var sub = document.createElement("div");
     sub.className = "pt-sub";
     sub.textContent =
-      "Physarum polycephalum (acellular syncytial slime mold, not the apicomplexan parasite) foraging on the Poincaré disk.";
+      "Physarum polycephalum (acellular syncytial slime mold, not the parasite) foraging on H². Drop Oat (or click the disk while open) to feed.";
 
     var body = document.createElement("div");
     body.className = "pt-body";
@@ -1708,9 +1879,7 @@
     tunerTimer = setInterval(updateTelemetry, 500);
 
     oatBtn.addEventListener("click", function () {
-      var ang = Math.random() * Math.PI * 2.0;
-      var rad = 0.25 + 0.45 * Math.random();
-      window.__PLASMODIUM__.dropOatFlake(rad * Math.cos(ang), rad * Math.sin(ang));
+      window.__PLASMODIUM__.dropOatFlake();
     });
 
     rstBtn.addEventListener("click", function () {
@@ -1774,6 +1943,20 @@
       }
     };
     introEl.addEventListener("pointermove", onPtrMove, { passive: true });
+    onIntroClick = function (ev) {
+      if (!tunerPanel || tunerPanel.hidden) return;
+      if (ev.target && ev.target.closest && ev.target.closest("a, button, input, label")) return;
+      var sel = window.getSelection ? window.getSelection() : null;
+      if (sel && String(sel).length > 0) return;
+      var rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      var nx = (((ev.clientX - rect.left) / rect.width) * 2.0 - 1.0) * 1.02;
+      var ny = (((ev.clientY - rect.top) / rect.height) * 2.0 - 1.0) * 1.02;
+      if (nx * nx + ny * ny < 0.78) {
+        window.__PLASMODIUM__.dropOatFlake(nx, ny);
+      }
+    };
+    introEl.addEventListener("click", onIntroClick);
   }
 
   var visible = true;
