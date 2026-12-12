@@ -713,7 +713,7 @@
   var targetPtrAmp = 0.0;
   var simTime = Math.random() * 40.0;
 
-  // Persistent visible consumable oat crumbs anchored on the Poincare agar substrate
+  // Persistent visible consumable oat crumbs + active hyperbolic pseudopod extension/engulfment
   var MAX_OATS = 4;
   var oatBaseX = new Float32Array(MAX_OATS);
   var oatBaseY = new Float32Array(MAX_OATS);
@@ -721,9 +721,88 @@
   var oatCurY = new Float32Array(MAX_OATS);
   var oatMass = new Float32Array(MAX_OATS);
   var oatAge = new Float32Array(MAX_OATS);
+  var oatAnchor = new Int32Array(MAX_OATS);
+  var oatOwner = new Int32Array(MAX_OATS);
+  var oatReach = new Float32Array(MAX_OATS);
+  var oatReachVel = new Float32Array(MAX_OATS);
+  var oatActive = new Float32Array(MAX_OATS);
+  var oatActiveVel = new Float32Array(MAX_OATS);
   var oatEngulfByCore = new Float32Array(MAX_K);
+  var oatLeanX = new Float32Array(N);
+  var oatLeanY = new Float32Array(N);
   var baseCoordTmp = new Float32Array(2);
   var nextOatSlot = 0;
+
+  function stepOatsWallClock(dtWall) {
+    var kAct = activeK();
+    for (var s = 0; s < MAX_OATS; s++) {
+      var alive = oatMass[s] > 0.004;
+      if (alive) {
+        oatAge[s] += dtWall;
+        // Ensure anchor vertex still belongs to an active syncytium; if stolen, hand off smoothly before reach
+        var anc = oatAnchor[s];
+        var own = oatOwner[s];
+        if (own >= kAct) own = 0;
+        if (oatReach[s] < 0.15 && dispNodeAmp[own][anc] < 0.25) {
+          for (var kk = 0; kk < kAct; kk++) {
+            if (dispNodeAmp[kk][anc] > dispNodeAmp[own][anc]) own = kk;
+          }
+          oatOwner[s] = own;
+        }
+      }
+
+      var wantReach = alive && oatAge[s] > 0.14 ? 1.0 : 0.0;
+      var wantAct = alive ? 1.0 : 0.0;
+      var tauR = alive ? 0.42 : 0.30;
+      var invT2 = 1.0 / (tauR * tauR);
+      var dmp = 2.0 / tauR;
+
+      var rCur = oatReach[s];
+      var rVel = oatReachVel[s];
+      rVel += dtWall * ((wantReach - rCur) * invT2 - dmp * rVel);
+      rCur += dtWall * rVel;
+      oatReachVel[s] = rVel;
+      oatReach[s] = rCur < 0.0 ? 0.0 : rCur > 1.0 ? 1.0 : rCur;
+
+      var aCur = oatActive[s];
+      var aVel = oatActiveVel[s];
+      var tauA = alive ? 0.18 : 0.34;
+      var invA2 = 1.0 / (tauA * tauA);
+      var dmpA = 2.0 / tauA;
+      aVel += dtWall * ((wantAct - aCur) * invA2 - dmpA * aVel);
+      aCur += dtWall * aVel;
+      oatActiveVel[s] = aVel;
+      oatActive[s] = aCur < 0.0 ? 0.0 : aCur > 1.0 ? 1.0 : aCur;
+
+      // Digest ONLY once the advancing pseudopod physically reaches and wraps over the oat crumb!
+      if (alive) {
+        var engulf = smooth01((oatReach[s] - 0.84) / 0.14);
+        if (engulf > 0.001) {
+          oatMass[s] = Math.max(0.0, oatMass[s] - dtWall * (0.27 + 0.08 * oatMass[s]) * engulf);
+          if (oatMass[s] <= 0.004) oatMass[s] = 0.0;
+        }
+      }
+    }
+
+    // Gentle elastic chemotactic lean of nearby spores toward active oats
+    for (var ni = 0; ni < N; ni++) {
+      var tx = 0.0;
+      var ty = 0.0;
+      for (var so = 0; so < MAX_OATS; so++) {
+        if (oatActive[so] > 0.01 && oatMass[so] > 0.004) {
+          var dx = oatBaseX[so] - baseX[ni];
+          var dy = oatBaseY[so] - baseY[ni];
+          var dH = hypDist(baseX[ni], baseY[ni], oatBaseX[so], oatBaseY[so]);
+          var pull = 0.14 * oatActive[so] * (0.35 + 0.65 * oatMass[so]) * Math.exp(-1.9 * dH * dH);
+          tx += dx * pull;
+          ty += dy * pull;
+        }
+      }
+      var kSpring = Math.min(1.0, dtWall * 3.2);
+      oatLeanX[ni] += (tx - oatLeanX[ni]) * kSpring;
+      oatLeanY[ni] += (ty - oatLeanY[ni]) * kSpring;
+    }
+  }
 
   function stepSub(dt) {
     simTime += dt;
@@ -761,25 +840,12 @@
     for (var ek0 = 0; ek0 < MAX_K; ek0++) oatEngulfByCore[ek0] = 0.0;
 
     for (var oi1 = 0; oi1 < MAX_OATS; oi1++) {
-      if (oatMass[oi1] <= 0.003) {
-        oatMass[oi1] = 0.0;
-        continue;
+      if (oatActive[oi1] <= 0.01) continue;
+      var ownC = oatOwner[oi1];
+      if (ownC >= 0 && ownC < kAct) {
+        var eng = smooth01((oatReach[oi1] - 0.75) / 0.22);
+        oatEngulfByCore[ownC] += (0.35 + 0.95 * eng) * Math.max(0.15, oatMass[oi1]) * oatActive[oi1];
       }
-      oatAge[oi1] += dt;
-      var totEngulf = 0.0;
-      for (var niO = 0; niO < N; niO++) {
-        var dO1 = hypDist(curX[niO], curY[niO], oatCurX[oi1], oatCurY[oi1]);
-        var kContact = Math.exp(-2.6 * dO1 * dO1);
-        if (kContact > 0.01) {
-          for (var ckO = 0; ckO < kAct; ckO++) {
-            var cAmt = mass[ckO][niO] * reach[ckO][niO] * kContact;
-            totEngulf += cAmt;
-            oatEngulfByCore[ckO] += cAmt * oatMass[oi1];
-          }
-        }
-      }
-      var digestRate = 0.024 + 0.36 * totEngulf;
-      oatMass[oi1] = Math.max(0.0, oatMass[oi1] * (1.0 - Math.min(0.5, dt * digestRate)));
     }
 
     for (var i = 0; i < N; i++) {
@@ -796,9 +862,9 @@
       }
       var oatBoost = 0.0;
       for (var oi2 = 0; oi2 < MAX_OATS; oi2++) {
-        if (oatMass[oi2] > 0.003) {
+        if (oatMass[oi2] > 0.004) {
           var dO2 = hypDist(curX[i], curY[i], oatCurX[oi2], oatCurY[oi2]);
-          oatBoost += 2.85 * oatMass[oi2] * Math.exp(-1.65 * dO2 * dO2);
+          oatBoost += 3.60 * oatMass[oi2] * Math.exp(-1.85 * dO2 * dO2);
         }
       }
       nutr[i] = Math.max(
@@ -911,7 +977,14 @@
           }
         }
         var pDefC = periphDeficit[c];
-        var rivalSoften = nodeRing[n1] < 2 ? 0.58 * pActive * pDefC : 0.0;
+        var oatClaim = 0.0;
+        for (var oc0 = 0; oc0 < MAX_OATS; oc0++) {
+          if (oatMass[oc0] > 0.004 && oatOwner[oc0] === c) {
+            var dOc = hypDist(curX[n1], curY[n1], oatCurX[oc0], oatCurY[oc0]);
+            oatClaim += 0.72 * oatMass[oc0] * Math.exp(-2.2 * dOc * dOc);
+          }
+        }
+        var rivalSoften = Math.min(0.85, (nodeRing[n1] < 2 ? 0.58 * pActive * pDefC : 0.0) + oatClaim);
         var rivalHere = Math.max(0.0, rivalSum - 0.78 * rivalHoard) * (1.0 - 0.32 * fatigue[n1]) * (1.0 - rivalSoften);
         var wCentripetal = nodeRing[n1] === 0 ? 1.0 : nodeRing[n1] === 1 ? 0.45 : -0.60;
         var inwardPull = pPen * pDefC * 0.78 * wCentripetal;
@@ -1061,7 +1134,14 @@
           intGainMult;
         var periphHoldPen = nodeRing[n6] === 2 ? pPen * (0.20 + 1.35 * pDefS) : 0.0;
         var effRivalI = Math.max(0.0, rivalI - 0.75 * rivalCoreHoard);
-        var rivalHoldMult = nodeRing[n6] < 2 ? Math.max(0.32, 1.0 - 0.45 * pPen * pDefS) : 1.0;
+        var oatHoldSoft = 0.0;
+        for (var oc1 = 0; oc1 < MAX_OATS; oc1++) {
+          if (oatMass[oc1] > 0.004 && oatOwner[oc1] === c) {
+            var dOc1 = hypDist(curX[n6], curY[n6], oatCurX[oc1], oatCurY[oc1]);
+            oatHoldSoft += 0.75 * oatMass[oc1] * Math.exp(-2.2 * dOc1 * dOc1);
+          }
+        }
+        var rivalHoldMult = Math.max(0.18, (nodeRing[n6] < 2 ? Math.max(0.32, 1.0 - 0.45 * pPen * pDefS) : 1.0) * (1.0 - Math.min(0.82, oatHoldSoft)));
         var holdingCost =
           (0.22 +
             periphHoldPen +
@@ -1196,6 +1276,9 @@
     "uniform vec4 u_view;" +
     "uniform vec4 u_tune;" +
     "uniform vec4 u_oats[4];" +
+    "uniform vec4 u_oatGeo[4];" +
+    "uniform vec4 u_oatState[4];" +
+    "uniform vec4 u_oatOwner[4];" +
     "uniform vec4 u_oatCol;" +
     "float hypDist(vec2 u, float u2, vec2 q) {" +
     "  float q2 = dot(q, q);" +
@@ -1252,8 +1335,35 @@
     "      sumCore += 0.94 * amps * exp(clamp(ks * (waists - vec4(dh)), -25.0, 11.0));" +
     "    }" +
     "  }" +
-    "  vec4 phi = log(sumCore) / ks;" +
     "  float dChan = u_view.z;" +
+    "  vec4 engulfShield = vec4(0.0);" +
+    "  for (int m = 0; m < 4; m++) {" +
+    "    vec4 os = u_oatState[m];" +
+    "    if (os.w > 0.002 && os.x > 0.004) {" +
+    "      vec4 og = u_oatGeo[m];" +
+    "      vec4 ow = u_oatOwner[m] * os.w;" +
+    "      vec2 z = og.xy;" +
+    "      vec2 v = og.zw;" +
+    "      vec2 num = u - z;" +
+    "      vec2 den = vec2(1.0 - (z.x * u.x + z.y * u.y), z.y * u.x - z.x * u.y);" +
+    "      float den2 = max(0.00005, dot(den, den));" +
+    "      vec2 w = vec2(num.x * den.x + num.y * den.y, num.y * den.x - num.x * den.y) / den2;" +
+    "      float w2 = min(0.9995, dot(w, w));" +
+    "      float vLen = max(0.0001, length(v));" +
+    "      vec2 eDir = v / vLen;" +
+    "      float xi = clamp((2.0 * dot(w, eDir)) / (1.0 + w2), -0.9995, 0.9995);" +
+    "      float tanhHalf = xi / (1.0 + sqrt(max(0.0, 1.0 - xi * xi)));" +
+    "      float tp = clamp(tanhHalf / vLen, 0.0, os.x);" +
+    "      vec2 q = v * tp;" +
+    "      float dh = hypDist(w, w2, q);" +
+    "      sumCore += 0.96 * ow * exp(clamp(ks * (vec4(os.y) - vec4(dh)), -25.0, 11.0));" +
+    "      vec2 qTip = v * os.x;" +
+    "      float dhTip = hypDist(w, w2, qTip);" +
+    "      sumCore += 1.25 * ow * exp(clamp(ks * (vec4(os.z) - vec4(dhTip)), -25.0, 11.0));" +
+    "      engulfShield += ow * (0.45 * dChan * exp(-14.0 * dhTip * dhTip));" +
+    "    }" +
+    "  }" +
+    "  vec4 phi = log(sumCore) / ks + engulfShield;" +
     "  float riv0 = rivalLSE3(phi.y, phi.z, phi.w);" +
     "  float riv1 = rivalLSE3(phi.z, phi.w, phi.x);" +
     "  float riv2 = rivalLSE3(phi.w, phi.x, phi.y);" +
@@ -1359,6 +1469,9 @@
   var uViewLoc = gl.getUniformLocation(prog, "u_view");
   var uTuneLoc = gl.getUniformLocation(prog, "u_tune");
   var uOatsLoc = gl.getUniformLocation(prog, "u_oats[0]");
+  var uOatGeoLoc = gl.getUniformLocation(prog, "u_oatGeo[0]");
+  var uOatStateLoc = gl.getUniformLocation(prog, "u_oatState[0]");
+  var uOatOwnerLoc = gl.getUniformLocation(prog, "u_oatOwner[0]");
   var uOatColLoc = gl.getUniformLocation(prog, "u_oatCol");
 
   var nodeGeoUniforms = new Float32Array(N * 3);
@@ -1366,6 +1479,9 @@
   var edgeGeoUniforms = new Float32Array(M * 4);
   var edgeAmpUniforms = new Float32Array(M * 4);
   var oatUniforms = new Float32Array(MAX_OATS * 4);
+  var oatGeoUniforms = new Float32Array(MAX_OATS * 4);
+  var oatStateUniforms = new Float32Array(MAX_OATS * 4);
+  var oatOwnerUniforms = new Float32Array(MAX_OATS * 4);
   var pullTmp = new Float32Array(2);
 
   var mobX = 0.0;
@@ -1382,7 +1498,15 @@
     var ay = CFG.swayAmp * Math.sin(t * 0.054) + mobY;
 
     for (var i = 0; i < N; i++) {
-      mobiusTransform(baseX[i], baseY[i], cosT, sinT, ax, ay, curX, curY, i);
+      var bxL = baseX[i] + oatLeanX[i];
+      var byL = baseY[i] + oatLeanY[i];
+      var rL2 = bxL * bxL + byL * byL;
+      if (rL2 > 0.88) {
+        var scL = Math.sqrt(0.88 / rL2);
+        bxL *= scL;
+        byL *= scL;
+      }
+      mobiusTransform(bxL, byL, cosT, sinT, ax, ay, curX, curY, i);
       var rg = nodeRing[i];
       var baseRad = rg === 0 ? CFG.rad0 : rg === 1 ? CFG.rad1 : CFG.rad2;
 
@@ -1437,15 +1561,42 @@
 
     for (var oi3 = 0; oi3 < MAX_OATS; oi3++) {
       var oOff = oi3 * 4;
-      if (oatMass[oi3] > 0.003) {
+      if (oatMass[oi3] > 0.003 || oatActive[oi3] > 0.003) {
         mobiusTransform(oatBaseX[oi3], oatBaseY[oi3], cosT, sinT, ax, ay, oatCurX, oatCurY, oi3);
         oatUniforms[oOff] = oatCurX[oi3];
         oatUniforms[oOff + 1] = oatCurY[oi3];
         oatUniforms[oOff + 2] = oatMass[oi3];
         oatUniforms[oOff + 3] = oatAge[oi3];
+
+        var ancIdx = oatAnchor[oi3];
+        var ancX = curX[ancIdx];
+        var ancY = curY[ancIdx];
+        mobiusPullback(oatCurX[oi3], oatCurY[oi3], ancX, ancY, pullTmp);
+        oatGeoUniforms[oOff] = ancX;
+        oatGeoUniforms[oOff + 1] = ancY;
+        oatGeoUniforms[oOff + 2] = pullTmp[0];
+        oatGeoUniforms[oOff + 3] = pullTmp[1];
+
+        var rch = oatReach[oi3];
+        var engCup = smooth01((rch - 0.78) / 0.20);
+        var pWaist = CFG.waistOuter * 0.94;
+        var pCupRad = 0.098 + 0.064 * engCup * (0.35 + 0.65 * oatMass[oi3]);
+        oatStateUniforms[oOff] = rch;
+        oatStateUniforms[oOff + 1] = pWaist;
+        oatStateUniforms[oOff + 2] = pCupRad;
+        oatStateUniforms[oOff + 3] = oatActive[oi3];
+
+        var ownIdx = oatOwner[oi3];
+        var ancAmp = Math.max(0.65, dispNodeAmp[ownIdx][ancIdx]);
+        oatOwnerUniforms[oOff] = ownIdx === 0 ? ancAmp : 0.0;
+        oatOwnerUniforms[oOff + 1] = ownIdx === 1 ? ancAmp : 0.0;
+        oatOwnerUniforms[oOff + 2] = ownIdx === 2 ? ancAmp : 0.0;
+        oatOwnerUniforms[oOff + 3] = ownIdx === 3 ? ancAmp : 0.0;
       } else {
         oatUniforms[oOff + 2] = 0.0;
         oatUniforms[oOff + 3] = 0.0;
+        oatStateUniforms[oOff] = 0.0;
+        oatStateUniforms[oOff + 3] = 0.0;
       }
     }
   }
@@ -1485,6 +1636,9 @@
     gl.uniform4f(uViewLoc, pxScale, CFG.ks, CFG.dChan, CFG.washMin);
     gl.uniform4f(uTuneLoc, CFG.rimStart, CFG.endoStrength, CFG.waistInner, CFG.waistOuter);
     gl.uniform4fv(uOatsLoc, oatUniforms);
+    gl.uniform4fv(uOatGeoLoc, oatGeoUniforms);
+    gl.uniform4fv(uOatStateLoc, oatStateUniforms);
+    gl.uniform4fv(uOatOwnerLoc, oatOwnerUniforms);
 
     if (isDark) {
       gl.uniform4f(uOatColLoc, 0.86, 0.65, 0.35, 1.0);
@@ -1589,33 +1743,39 @@
         px = x;
         py = y;
       } else {
-        // Pick a contested negative-space channel or open bay so branches visibly reach out & engulf it
+        // Pick a clear negative-space bay or wide channel at moderate distance (0.34..0.72) from an active branch
         var bestScore = -1e9;
         px = 0.28;
         py = -0.18;
-        for (var cand = 0; cand < 12; cand++) {
+        for (var cand = 0; cand < 18; cand++) {
           var ang = Math.random() * Math.PI * 2.0;
-          var rad = 0.18 + 0.48 * Math.random();
+          var rad = 0.20 + 0.46 * Math.random();
           var cx = rad * Math.cos(ang);
           var cy = rad * Math.sin(ang);
+          var minBulbD = 1e9;
           var nearBulbs = 0.0;
           for (var ni3 = 0; ni3 < N; ni3++) {
-            var dn = hypDist(cx, cy, curX[ni3], curY[ni3]);
             var nOcc =
               dispNodeAmp[0][ni3] +
               dispNodeAmp[1][ni3] +
               dispNodeAmp[2][ni3] +
               dispNodeAmp[3][ni3];
-            nearBulbs += nOcc * Math.exp(-4.5 * dn * dn);
+            if (nOcc > 0.25) {
+              var dn = hypDist(cx, cy, curX[ni3], curY[ni3]);
+              if (dn < minBulbD) minBulbD = dn;
+              nearBulbs += nOcc * Math.exp(-4.5 * dn * dn);
+            }
           }
           var oatCrowding = 0.0;
           for (var eo = 0; eo < MAX_OATS; eo++) {
-            if (oatMass[eo] > 0.05) {
+            if (oatMass[eo] > 0.04 || oatActive[eo] > 0.08) {
               var dPrev = hypDist(cx, cy, oatCurX[eo], oatCurY[eo]);
-              oatCrowding += Math.exp(-3.0 * dPrev * dPrev);
+              oatCrowding += Math.exp(-3.2 * dPrev * dPrev);
             }
           }
-          var sc = -nearBulbs - 2.5 * oatCrowding - 0.35 * rad;
+          // Ideal spot: visibly outside existing bulbs (minBulbD ~ 0.34..0.68) so the pseudopod crawl is unmistakable!
+          var distSweet = -Math.abs(minBulbD - 0.44) * 2.2;
+          var sc = distSweet - 0.7 * nearBulbs - 3.0 * oatCrowding - 0.25 * rad;
           if (sc > bestScore) {
             bestScore = sc;
             px = cx;
@@ -1629,10 +1789,10 @@
         px *= s;
         py *= s;
       }
-      // Pick empty slot first, otherwise overwrite oldest/smallest crumb
+      // Pick empty/inactive slot first, otherwise overwrite oldest
       var slot = -1;
       for (var sl = 0; sl < MAX_OATS; sl++) {
-        if (oatMass[sl] <= 0.02) {
+        if (oatMass[sl] <= 0.01 && oatActive[sl] <= 0.03) {
           slot = sl;
           break;
         }
@@ -1648,6 +1808,31 @@
       oatCurY[slot] = py;
       oatMass[slot] = 1.0;
       oatAge[slot] = 0.0;
+      oatReach[slot] = 0.0;
+      oatReachVel[slot] = 0.0;
+      oatActive[slot] = 0.0;
+      oatActiveVel[slot] = 0.0;
+
+      // Lock onto the closest colonized lattice spore to sprout the chemotactic pseudopod
+      var kActDrop = activeK();
+      var bestNode = 0;
+      var bestCore = 0;
+      var bestH = 1e9;
+      for (var un = 0; un < N; un++) {
+        var dhU = hypDist(px, py, curX[un], curY[un]);
+        for (var kc = 0; kc < kActDrop; kc++) {
+          if (dispNodeAmp[kc][un] > 0.35) {
+            var effD = dhU - 0.12 * dispNodeAmp[kc][un];
+            if (effD < bestH) {
+              bestH = effD;
+              bestNode = un;
+              bestCore = kc;
+            }
+          }
+        }
+      }
+      oatAnchor[slot] = bestNode;
+      oatOwner[slot] = bestCore;
 
       targetPtrX = px;
       targetPtrY = py;
@@ -1992,7 +2177,13 @@
     targetMobX *= Math.pow(0.55, dt);
     targetMobY *= Math.pow(0.55, dt);
 
-    simAccum += dt * CFG.simSpeed;
+    stepOatsWallClock(dt);
+
+    var oatDriveSpeed = 0.0;
+    for (var os0 = 0; os0 < MAX_OATS; os0++) {
+      if (oatMass[os0] > 0.02) oatDriveSpeed = 0.55;
+    }
+    simAccum += dt * (CFG.simSpeed + oatDriveSpeed);
     while (simAccum >= SUB_DT) {
       stepSub(SUB_DT);
       simAccum -= SUB_DT;
