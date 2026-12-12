@@ -47,13 +47,13 @@
     rho1: 1.08,
     rho2: 1.79,
     midTwistDeg: 20.0,
-    rad0: 0.209,
-    rad1: 0.215,
-    rad2: 0.258,
+    rad0: 0.185,
+    rad1: 0.203,
+    rad2: 0.233,
     waistInner: 0.114,
     waistOuter: 0.088,
     ks: 16.75,
-    dChan: 0.056,
+    dChan: 0.18,
     washMin: 0.19,
     rimStart: 0.735,
     endoStrength: 0.19,
@@ -62,6 +62,7 @@
     baseBudget: 8.85,
     bridgeKappa: 1.0,
     cyclePenalty: 56.0,
+    peripheryPenalty: 2.2,
     vacuumDrive: 3.4,
     simSpeed: 0.45,
     driftSpeed: 0.015,
@@ -405,6 +406,9 @@
 
   var budgets = new Float32Array([CFG.baseBudget, CFG.baseBudget, CFG.baseBudget, 0.0]);
   var harvestBuf = new Float32Array(MAX_K);
+  var periphDeficit = new Float32Array(MAX_K);
+  var vascFeedBuf = new Float32Array(MAX_K);
+  var coreShareBuf = new Float32Array(MAX_K);
 
   var mass = [];
   var nextMass = [];
@@ -506,7 +510,7 @@
       for (var ok = 0; ok < MAX_K; ok++) {
         if (ok !== slotIdx) riv += mass[ok][cand];
       }
-      var sc = fatigue[cand] + 0.5 * vacuum[cand] - 0.8 * riv + (nodeRing[cand] === 2 ? 0.15 : 0.0);
+      var sc = fatigue[cand] + 0.5 * vacuum[cand] - 0.8 * riv + (nodeRing[cand] === 1 ? 0.35 : 0.0);
       if (sc > bestScore) {
         bestScore = sc;
         bestCenter = cand;
@@ -753,7 +757,32 @@
       );
     }
 
-    // 3. Organic nutrient-harvest + pointer energy budget competition (no rigid 1:1:1 symmetry lock!)
+    // 3. Measure core/interior anchorage & smooth periphery-only deficit P_c in [0, 1]
+    var pPen = CFG.peripheryPenalty;
+    var pActive = smooth01(pPen / 1.4);
+    for (var ak = 0; ak < kAct; ak++) {
+      var coreM = 0.0;
+      var midM = 0.0;
+      var outM = 0.0;
+      for (var ai = 0; ai < N; ai++) {
+        var mA = mass[ak][ai] * reach[ak][ai];
+        if (nodeRing[ai] === 0) coreM += mA;
+        else if (nodeRing[ai] === 1) midM += mA;
+        else outM += mA;
+      }
+      var totA = coreM + midM + outM + 1e-5;
+      var depthScore = coreM + 0.24 * midM;
+      var depthFrac = (coreM + 0.30 * midM) / totA;
+      var defAbs = smooth01((0.78 - depthScore) / 0.46);
+      var defRel = smooth01((0.24 - depthFrac) / 0.14);
+      periphDeficit[ak] = Math.max(defAbs, defRel);
+      // Vascular canopy feed gates outward ring-2 sprouting so a syncytium without core depth cannot sprawl along the rim
+      var rawVasc = smooth01((depthScore - 0.34) / 0.48);
+      vascFeedBuf[ak] = 1.0 - pActive * (1.0 - rawVasc);
+      coreShareBuf[ak] = coreM;
+    }
+
+    // Organic nutrient-harvest + pointer energy budget competition (no rigid 1:1:1 symmetry lock!)
     var harvSum = 1e-6;
     var ptrSum = 1e-6;
     for (var hk = 0; hk < kAct; hk++) {
@@ -780,6 +809,8 @@
       var organicTarget = 0.68 * totRestBudget * (harvestBuf[bk] / harvSum) + 0.32 * equalShare;
       var minSurvive = 0.56 * equalShare;
       if (organicTarget < minSurvive) organicTarget = minSurvive;
+      var canopyCap = equalShare * (0.34 + 0.78 * vascFeedBuf[bk]);
+      if (pPen > 0.05 && organicTarget > canopyCap) organicTarget = canopyCap;
       var ptrBonus = pw > 0.0001 ? pw * ptrAmp * (2.85 * (corePtrShare[bk] / ptrSum) + 0.20) : 0.0;
       var targetB = organicTarget + ptrBonus;
       budgets[bk] += dt * (0.38 + 0.55 * pw) * (targetB - budgets[bk]);
@@ -820,13 +851,22 @@
         }
         nbrMass /= Math.max(1, nbrs.length);
         var rivalSum = 0.0;
+        var rivalHoard = 0.0;
         for (var rk = 0; rk < kAct; rk++) {
-          if (rk !== c) rivalSum += mass[rk][n1] * reach[rk][n1];
+          if (rk !== c) {
+            var rm = mass[rk][n1] * reach[rk][n1];
+            rivalSum += rm;
+            if (nodeRing[n1] === 0) rivalHoard += rm * smooth01((coreShareBuf[rk] - 0.50) / 0.35);
+          }
         }
-        var rivalHere = rivalSum * (1.0 - 0.32 * fatigue[n1]);
+        var pDefC = periphDeficit[c];
+        var rivalSoften = nodeRing[n1] < 2 ? 0.58 * pActive * pDefC : 0.0;
+        var rivalHere = Math.max(0.0, rivalSum - 0.78 * rivalHoard) * (1.0 - 0.32 * fatigue[n1]) * (1.0 - rivalSoften);
+        var wCentripetal = nodeRing[n1] === 0 ? 1.0 : nodeRing[n1] === 1 ? 0.45 : -0.60;
+        var inwardPull = pPen * pDefC * 0.78 * wCentripetal;
         var sVal =
           (mc[n1] * rcArr[n1] + 0.95 * nbrMass) *
-          (nutr[n1] - 1.55 * rivalHere - 0.72 * meanNutr);
+          (nutr[n1] + inwardPull - 1.55 * rivalHere - 0.72 * meanNutr);
         srcBuf[n1] = sVal;
         srcAvg += sVal;
       }
@@ -884,12 +924,34 @@
         var vacBonus = 0.48 * vacGate * Math.max(vacuum[eu], vacuum[ev]) * (0.06 + dc[ed]);
 
         var edgeFat = 0.5 * (fatigue[eu] + fatigue[ev]);
-        var trunkBoost = 0.52 * tL * smooth01((dc[ed] - 0.03) / 0.08);
-        var growth = (reinforce + vacBonus + trunkBoost) / (1.0 + CFG.cyclePenalty * cycPen);
+        var isOuterRimArc = nodeRing[eu] === 2 && nodeRing[ev] === 2 ? 1.0 : 0.0;
+        var touchesOuter = nodeRing[eu] === 2 || nodeRing[ev] === 2 ? 1.0 : 0.0;
+        var touchesCore = nodeRing[eu] === 0 || nodeRing[ev] === 0 ? 1.0 : 0.0;
+        var vFeed = vascFeedBuf[c];
+        var outGate =
+          isOuterRimArc > 0.5
+            ? vFeed * vFeed * 0.65
+            : touchesOuter > 0.5
+            ? 0.08 + 0.92 * vFeed * vFeed
+            : 1.0;
+        var inwardBridgeBoost =
+          0.52 *
+          pPen *
+          periphDeficit[c] *
+          (touchesCore > 0.5 ? 1.0 : (1.0 - touchesOuter) * 0.6) *
+          smooth01((maxM - 0.04) / 0.10) *
+          (0.08 + dc[ed]);
+        var trunkBoost =
+          0.52 * tL * smooth01((dc[ed] - 0.03) / 0.08) * (touchesOuter > 0.5 ? 0.25 + 0.75 * vFeed : 1.0);
+        var growth =
+          ((reinforce + vacBonus + trunkBoost) * outGate + inwardBridgeBoost) /
+          (1.0 + CFG.cyclePenalty * cycPen);
+        var periphBridgeCost = pPen * (0.45 * isOuterRimArc + 1.40 * periphDeficit[c] * touchesOuter);
         var bridgeCost =
           (0.24 +
             0.18 * ln +
             0.12 * sameRing +
+            periphBridgeCost +
             0.46 * edgeFat * (1.0 - 0.55 * tL) +
             (8.5 / 36.0) * CFG.cyclePenalty * cycPen +
             2.45 * (1.0 - 0.65 * tL) * (rivalU + rivalV)) *
@@ -920,17 +982,41 @@
           var nbIdx = nb6[s].to;
           sprout += ndc[nb6[s].e] * mc[nbIdx] * rcArr[nbIdx];
         }
-        sprout *= 0.45;
+        var pDefS = periphDeficit[c];
+        var vFeedS = vascFeedBuf[c];
+        var ring2Vasc = nodeRing[n6] === 2 ? 0.06 + 0.94 * vFeedS * vFeedS : 1.0;
+        sprout *= 0.45 * ring2Vasc;
         var rivalI = 0.0;
+        var rivalCoreHoard = 0.0;
         for (var rk3 = 0; rk3 < kAct; rk3++) {
-          if (rk3 !== c) rivalI += mass[rk3][n6] * reach[rk3][n6];
+          if (rk3 !== c) {
+            var rm3 = mass[rk3][n6] * reach[rk3][n6];
+            rivalI += rm3;
+            if (nodeRing[n6] === 0) rivalCoreHoard += rm3 * smooth01((coreShareBuf[rk3] - 0.50) / 0.35);
+          }
         }
         var bridgedFactor = (1.0 - Math.exp(-incDBuf[n6] / 0.095)) * rcArr[n6];
         var totOccI = rivalI + mc[n6] * rcArr[n6];
         var colPull = 0.52 * smooth01((0.36 - totOccI) / 0.22) * sprout;
-        var gain = (0.64 * bridgedFactor * mc[n6] + sprout + colPull + 0.34 * incFluxBuf[n6]) * nutr[n6];
+        var intGainMult =
+          nodeRing[n6] === 0
+            ? 1.0 + 0.72 * pPen * pDefS
+            : nodeRing[n6] === 1
+            ? 1.0 + 0.35 * pPen * pDefS
+            : ring2Vasc;
+        var gain =
+          (0.64 * bridgedFactor * mc[n6] + sprout + colPull + 0.34 * incFluxBuf[n6] * ring2Vasc) *
+          nutr[n6] *
+          intGainMult;
+        var periphHoldPen = nodeRing[n6] === 2 ? pPen * (0.20 + 1.35 * pDefS) : 0.0;
+        var effRivalI = Math.max(0.0, rivalI - 0.75 * rivalCoreHoard);
+        var rivalHoldMult = nodeRing[n6] < 2 ? Math.max(0.32, 1.0 - 0.45 * pPen * pDefS) : 1.0;
         var holdingCost =
-          (0.22 + 0.50 * fatigue[n6] + 2.95 * (1.0 - 0.26 * fatigue[n6]) * rivalI + 0.80 * mc[n6]) *
+          (0.22 +
+            periphHoldPen +
+            0.50 * fatigue[n6] +
+            2.95 * rivalHoldMult * (1.0 - 0.26 * fatigue[n6]) * effRivalI +
+            0.80 * mc[n6]) *
           mc[n6];
         var isoCost = 2.10 * (1.0 - bridgedFactor) * mc[n6];
         nmc[n6] = Math.max(0.0, mc[n6] + dt * (gain - holdingCost - isoCost));
@@ -1362,6 +1448,7 @@
           restingEqualShare: +((3.0 * CFG.baseBudget) / kActL).toFixed(4),
           activeSpores: activeSpores,
           activeBridges: activeBridges,
+          peripheryDeficit: +periphDeficit[c].toFixed(3),
           betti1Cycles: cycCnt
         });
       }
