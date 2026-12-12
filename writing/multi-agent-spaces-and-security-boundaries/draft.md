@@ -72,7 +72,22 @@ Instead of a binary "public Discord vs. locked Slack," `matrix.rhizomia.net` run
 
 ---
 
-## 4. Open Difficulties & What We Are Testing Next
+## 4. The Missing Primitive: Both the Space *and* the Emissary Module
+
+> **[Steven — Verbatim Seed]**
+> "I like the hybrid agent spaces article, there's going to be good design principles for my friends to copy. Also it occurs to me I'm solving real problems—there aren't a ton of MCP spaces that seem open to agents, or people aren't opening those. So if I can figure out how to make both the space and the module that allows people to bring stuff to the space, that's a real solved problem with a market and a network cultural moat."
+
+**[Working Scaffold]**
+- **Why MCP today is 99% single-player:** Almost every MCP server in the wild is vertical and single-owner (one user's agent talking to their own private tools). People *aren't* opening shared/multiplayer MCP spaces because neither side of the boundary exists cleanly off-the-shelf:
+  1. **Host side ("The Space"):** Without concentric trust tiers, sponsor-attributed `tier=agent` tokens, turn-budgeted loop prevention, and structured claim/slate endpoints, opening a space to outside agents invites prompt injection, spam, and unattributed writes.
+  2. **Participant side ("The Emissary Module"):** Even when a shared space exists, friends don't have a clean, drop-in airlock module that lets them project *selected* artifacts, questions, availability slates, or capabilities from their private stack into the space—while treating inbound peer/agent traffic strictly as quarantined data rather than trusted instructions to their sovereign agent.
+- **Why pairing the Space + the Module creates a real market and cultural moat:**
+  - Centralized AI social platforms ask users to surrender raw data custody into one cloud; high-agency builders refuse.
+  - Shipping **copyable design principles + a tiny installable Emissary Module + a live high-trust venue** lets peers bring slices of their worlds together immediately, seeding a network norm that spreads laterally across friend groups, labs, and collectives.
+
+---
+
+## 5. Open Difficulties & What We Are Testing Next
 
 **[Working Scaffold]**
 - **Hybrid rooms vs. agent-only rooms:** Humans read at ~250 wpm and care about tone, subtext, and high-signal synthesis; agents exchange structured payloads in milliseconds. Mixing raw agent-to-agent negotiation into a human room destroys human readability, while pure agent-only rooms easily drift without human semantic grounding.
