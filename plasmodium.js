@@ -1784,8 +1784,8 @@
         }
       }
       var r2 = px * px + py * py;
-      if (r2 > 0.68) {
-        var s = Math.sqrt(0.68 / r2);
+      if (r2 > 0.72) {
+        var s = Math.sqrt(0.72 / r2);
         px *= s;
         py *= s;
       }
@@ -1872,8 +1872,9 @@
       if (rafId) cancelAnimationFrame(rafId);
       if (tunerTimer) clearInterval(tunerTimer);
       if (io) io.disconnect();
-      if (introEl && onPtrMove) introEl.removeEventListener("pointermove", onPtrMove);
-      if (introEl && onIntroClick) introEl.removeEventListener("click", onIntroClick);
+      if (onPtrMove) document.removeEventListener("pointermove", onPtrMove);
+      if (onPtrDown) document.removeEventListener("pointerdown", onPtrDown);
+      if (onIntroClick) document.removeEventListener("click", onIntroClick);
       if (toggleBtn) toggleBtn.removeEventListener("click", onToggleClick);
       if (tunerBtn && onTunerToggle) tunerBtn.removeEventListener("click", onTunerToggle);
       if (onTunerKey) window.removeEventListener("keydown", onTunerKey);
@@ -1886,6 +1887,7 @@
   var rafId = 0;
   var io = null;
   var onPtrMove = null;
+  var onPtrDown = null;
   var onIntroClick = null;
   var tunerBtn = document.getElementById("plasmodium-toggle");
   var tunerPanel = null;
@@ -1991,7 +1993,7 @@
     var sub = document.createElement("div");
     sub.className = "pt-sub";
     sub.textContent =
-      "Physarum polycephalum (acellular syncytial slime mold, not the parasite) foraging on H². Drop Oat (or click the disk while open) to feed.";
+      "Physarum polycephalum (acellular syncytial slime mold, not the parasite) foraging on H². Click anywhere on the disk (or press Drop Oat) to feed.";
 
     var body = document.createElement("div");
     body.className = "pt-body";
@@ -2112,37 +2114,49 @@
     window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reducedMotion) return;
 
-  var introEl = canvas.parentElement;
-  if (introEl) {
-    onPtrMove = function (ev) {
-      var rect = canvas.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      var nx = (((ev.clientX - rect.left) / rect.width) * 2.0 - 1.0) * 1.02;
-      var ny = (((ev.clientY - rect.top) / rect.height) * 2.0 - 1.0) * 1.02;
-      if (nx * nx + ny * ny < 0.84) {
-        targetPtrX = nx;
-        targetPtrY = ny;
-        targetPtrAmp = CFG.mouseGain;
-        targetMobX = nx * 0.062;
-        targetMobY = ny * 0.062;
-      }
-    };
-    introEl.addEventListener("pointermove", onPtrMove, { passive: true });
-    onIntroClick = function (ev) {
-      if (!tunerPanel || tunerPanel.hidden) return;
-      if (ev.target && ev.target.closest && ev.target.closest("a, button, input, label")) return;
-      var sel = window.getSelection ? window.getSelection() : null;
-      if (sel && String(sel).length > 0) return;
-      var rect = canvas.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      var nx = (((ev.clientX - rect.left) / rect.width) * 2.0 - 1.0) * 1.02;
-      var ny = (((ev.clientY - rect.top) / rect.height) * 2.0 - 1.0) * 1.02;
-      if (nx * nx + ny * ny < 0.78) {
-        window.__PLASMODIUM__.dropOatFlake(nx, ny);
-      }
-    };
-    introEl.addEventListener("click", onIntroClick);
-  }
+  var downClientX = -1e9;
+  var downClientY = -1e9;
+  onPtrMove = function (ev) {
+    var rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    var nx = (((ev.clientX - rect.left) / rect.width) * 2.0 - 1.0) * 1.02;
+    var ny = (((ev.clientY - rect.top) / rect.height) * 2.0 - 1.0) * 1.02;
+    if (nx * nx + ny * ny < 0.90) {
+      targetPtrX = nx;
+      targetPtrY = ny;
+      targetPtrAmp = CFG.mouseGain;
+      targetMobX = nx * 0.062;
+      targetMobY = ny * 0.062;
+    }
+  };
+  onPtrDown = function (ev) {
+    downClientX = ev.clientX;
+    downClientY = ev.clientY;
+  };
+  onIntroClick = function (ev) {
+    if (
+      ev.target &&
+      ev.target.closest &&
+      ev.target.closest("a, button, input, select, textarea, label, summary, .plasmodium-tuner")
+    ) {
+      return;
+    }
+    var dxClick = ev.clientX - downClientX;
+    var dyClick = ev.clientY - downClientY;
+    if (downClientX > -1e8 && dxClick * dxClick + dyClick * dyClick > 49) return;
+    var sel = window.getSelection ? window.getSelection() : null;
+    if (sel && !sel.isCollapsed && String(sel).trim().length > 0) return;
+    var rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    var nx = (((ev.clientX - rect.left) / rect.width) * 2.0 - 1.0) * 1.02;
+    var ny = (((ev.clientY - rect.top) / rect.height) * 2.0 - 1.0) * 1.02;
+    if (nx * nx + ny * ny < 0.90) {
+      window.__PLASMODIUM__.dropOatFlake(nx, ny);
+    }
+  };
+  document.addEventListener("pointermove", onPtrMove, { passive: true });
+  document.addEventListener("pointerdown", onPtrDown, { passive: true });
+  document.addEventListener("click", onIntroClick);
 
   var visible = true;
   if ("IntersectionObserver" in window) {
