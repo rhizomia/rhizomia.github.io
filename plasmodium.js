@@ -1,7 +1,7 @@
 /*
  * ============================================================================
  * THE PLASMODIUM  (plasmodium.js)
- * Hyperbolic Multi-Core Physarum Automaton on the Poincare Disk (H^2)
+ * Space-Filling Hyperbolic Multi-Core Physarum Automaton on the Poincare Disk
  * ============================================================================
  *
  * TAXONOMIC EASTER EGG / DISAMBIGUATION:
@@ -9,31 +9,36 @@
  *   the macroscopic, multi-nucleate syncytial foraging body of acellular slime
  *   molds such as Physarum polycephalum (Amoebozoa -> Mycetozoa) -- DECIDEDLY NOT
  *   the parasitic apicomplexan genus Plasmodium (Marchiafava & Celli, 1885).
- *   Same Greek root (plasma, "something molded"), wildly different politics:
+ *   Same Greek root (plasma, "something molded"), opposite politics:
  *   one extracts from a host; the other coordinates autonomous nuclei across a
  *   shared cytoplasmic network with no central command.
  *
  *   Open DevTools and inspect `window.__PLASMODIUM__` (or call
- *   `__PLASMODIUM__.ledger()` / `__PLASMODIUM__.dropOatFlake(0.2, -0.15)`).
+ *   `__PLASMODIUM__.ledger()` / `__PLASMODIUM__.dropOatFlake(-0.25, 0.2)`).
  *
  * GEOMETRY & METABOLIC ECONOMICS:
- *   1. Lattice: Precomputed 30-vertex, 78-edge quasi-{3,7} hyperbolic disk patch
- *      (rings of 3 + 9 + 18 spores at hyperbolic radii rho = {0.44, 1.08, 1.72}),
- *      drifting under exact Mobius isometries of D = { z in C : |z| < 1 }.
- *   2. Strict Energy Conservation: Three autonomous syncytial cores (k in {0,1,2})
- *      each conserve total protoplasmic budget
- *        B_k = sum_i m_{i,k} + kappa_bridge * sum_{e=(u,v)} l_e * D_{e,k} = const,
- *      trading somatic spore bulbs (m_{i,k}) against hyperbolic geodesic tubes (D_{e,k}).
- *   3. Three Dynamical Costs:
- *      - Bridging cost: proportional to hyperbolic geodesic length l_e plus a
- *        triangle-chord redundancy penalty; coupled with Tero-Kobayashi-Nakagaki
- *        superlinear shuttle-flux reinforcement (mu = 1.85 > 1), closed loops
- *        starve into dendritic trees.
- *      - Isolation cost: unbridged protoplasm cannot receive shuttle-streaming
- *        flux and exponentially resorbs into connected stems.
- *      - Conformational holding cost: occupying any lattice conformation accrues
- *        local metabolic fatigue h_i(t), nudging tired branches to retract and
- *        sprout into rested hyperbolic territory.
+ *   1. Fine Hyperbolic Lattice: Precomputed 60-vertex, 162-edge quasi-{3,7}
+ *      Poincare disk patch across 4 concentric hyperbolic shells (3 + 9 + 18 + 30
+ *      spores at rho = {0.34, 0.86, 1.38, 1.90}), drifting under exact Mobius
+ *      automorphisms of D = { z in C : |z| < 1 }.
+ *   2. Four Coupled Economic Forces:
+ *      - Empty-space penalty (vacuum chemotaxis U_i): unoccupied lattice pockets
+ *        rapidly accumulate free-energy potential U_i and diffuse outward,
+ *        penalizing dead space so the three syncytial trees expand and interlock
+ *        tightly across ~95-100% of the disk (just like rhizomia.svg).
+ *      - Bridging & loop-redundancy cost: maintaining conductance D_{e,k} costs
+ *        protoplasmic budget proportional to hyperbolic geodesic length l_e plus
+ *        a triangle-chord redundancy penalty; paired with Tero-Nakagaki flux
+ *        reinforcement (mu = 1.85 > 1), closed cycles prune into dendritic trees.
+ *      - Unbridged isolation cost: disconnected protoplasm starves exponentially.
+ *      - Conformational holding cost: holding any static branch accrues local
+ *        metabolic fatigue h_i(t), driving continuous border remodeling.
+ *   3. Open-System Mouse Energy & Balance Shift:
+ *      Resting cores relax homeostatically toward equal protoplasmic budgets
+ *      B_k -> B_base. Sweeping the pointer over the disk injects free metabolic
+ *      energy and tilts the energy balance B_k(t) toward whichever syncytial
+ *      core reaches into the cursor's hyperbolic neighborhood—allowing energized
+ *      branches to swell and push river-channel boundaries into rival territory.
  */
 (function () {
   var root = document.documentElement;
@@ -107,14 +112,14 @@
   }
 
   // Exact Poincare isometry T_{-a}(b) = (b - a) / (1 - conj(a) * b)
-  function mobiusPullback(bx, by, ax, ay, out, offset) {
+  function mobiusPullback(bx, by, ax, ay, out) {
     var nx = bx - ax;
     var ny = by - ay;
     var dx = 1.0 - (ax * bx + ay * by);
     var dy = ay * bx - ax * by;
     var d2 = Math.max(1e-6, dx * dx + dy * dy);
-    out[offset] = (nx * dx + ny * dy) / d2;
-    out[offset + 1] = (ny * dx - nx * dy) / d2;
+    out[0] = (nx * dx + ny * dy) / d2;
+    out[1] = (ny * dx - nx * dy) / d2;
   }
 
   // Mobius disk automorphism M_{a, theta}(z) = (e^{i*theta} z + a) / (1 + conj(a) e^{i*theta} z)
@@ -130,15 +135,17 @@
     outY[idx] = (ny * dx - nx * dy) / d2;
   }
 
-  // --- 1. Precomputed Hyperbolic {3,7}-Patch Lattice (30 nodes, 78 geodesic edges) ---
+  // --- 1. Precomputed 4-Shell Hyperbolic {3,7}-Patch Lattice (60 nodes, 162 edges) ---
   var rot0 = Math.random() * Math.PI * 2.0;
   var ringSpecs = [
-    { count: 3, rho: 0.44, twist: 0.0 },
-    { count: 9, rho: 1.08, twist: Math.PI / 9.0 },
-    { count: 18, rho: 1.72, twist: Math.PI / 18.0 }
+    { count: 3, rho: 0.34, twist: 0.0 },
+    { count: 9, rho: 0.86, twist: Math.PI / 9.0 },
+    { count: 18, rho: 1.38, twist: Math.PI / 18.0 },
+    { count: 30, rho: 1.90, twist: Math.PI / 30.0 }
   ];
 
-  var N = 30;
+  var N = 60;
+  var MAX_BRIDGES = 78;
   var baseX = new Float32Array(N);
   var baseY = new Float32Array(N);
   var curX = new Float32Array(N);
@@ -171,7 +178,7 @@
   for (var u = 0; u < N; u++) {
     for (var v = u + 1; v < N; v++) {
       var d = hypDist(baseX[u], baseY[u], baseX[v], baseY[v]);
-      if (d < 1.12) {
+      if (d < 0.92) {
         var ei = edgeU.length;
         edgeU.push(u);
         edgeV.push(v);
@@ -182,7 +189,7 @@
     }
   }
 
-  var M = edgeU.length; // 78 geodesic edges
+  var M = edgeU.length; // 162 geodesic edges
 
   // Precompute triangle-chord witnesses so redundant 3-cycles pay an explicit loop cost
   var triWitnesses = [];
@@ -203,15 +210,20 @@
     triWitnesses.push(wits);
   }
 
-  // --- 2. Conserved Multi-Core Physarum Dynamical System ---
-  var K = 3; // Three autonomous plasmodial syncytia (matching rhizomia.svg's 3 islands)
-  var BUDGET_PER_CORE = 5.65;
-  var KAPPA_BRIDGE = 0.58;
+  // --- 2. Space-Filling & Mouse-Energized Multi-Core Physarum Dynamics ---
+  var K = 3;
+  var BASE_BUDGET = 13.4;
+  var KAPPA_BRIDGE = 0.48;
+  var budgets = new Float32Array([BASE_BUDGET, BASE_BUDGET, BASE_BUDGET]);
 
   var mass = [new Float32Array(N), new Float32Array(N), new Float32Array(N)];
   var cond = [new Float32Array(M), new Float32Array(M), new Float32Array(M)];
+  var vacuum = new Float32Array(N); // Unclaimed-space potential (penalizes empty space!)
+  var nextVacuum = new Float32Array(N);
   var fatigue = new Float32Array(N);
   var nutr = new Float32Array(N);
+
+  for (var vi = 0; vi < N; vi++) vacuum[vi] = 1.0;
 
   // Scratch buffers for zero-GC 60fps integration
   var degBuf = new Float32Array(N);
@@ -221,32 +233,37 @@
   var nextCondBuf = new Float32Array(M);
   var incDBuf = new Float32Array(N);
   var incFluxBuf = new Float32Array(N);
-  var maxIncEdgeBuf = new Float32Array(N);
   var reachBuf = [new Float32Array(N), new Float32Array(N), new Float32Array(N)];
+  var inMstBuf = [new Uint8Array(M), new Uint8Array(M), new Uint8Array(M)];
+  var mstVisited = new Uint8Array(N);
+  var mstBestW = new Float32Array(N);
+  var mstBestE = new Int32Array(N);
+  var mstBestFrom = new Int32Array(N);
   var tipAmpFloor = [new Float32Array(N), new Float32Array(N), new Float32Array(N)];
   var tipRadFloor = [new Float32Array(N), new Float32Array(N), new Float32Array(N)];
   var coreRoots = new Int32Array(K);
+  var corePtrShare = new Float32Array(K);
 
   for (var k = 0; k < K; k++) {
     var sector = rot0 + (k * 2.0 * Math.PI) / K;
     for (var ni = 0; ni < N; ni++) {
-      var diff = ((nodeTheta[ni] - sector + Math.PI) % (2.0 * Math.PI));
+      var diff = (nodeTheta[ni] - sector + Math.PI) % (2.0 * Math.PI);
       if (diff < 0) diff += 2.0 * Math.PI;
       var angDist = Math.abs(diff - Math.PI);
-      if (angDist < Math.PI / 3.18) {
-        mass[k][ni] = nodeRing[ni] < 2 ? 0.56 : 0.30;
+      if (angDist < Math.PI / 3.05) {
+        mass[k][ni] = nodeRing[ni] < 3 ? 0.45 : 0.32;
       }
     }
     for (var ed = 0; ed < M; ed++) {
       var u0 = edgeU[ed];
       var v0 = edgeV[ed];
       if (mass[k][u0] > 0.1 && mass[k][v0] > 0.1 && nodeRing[u0] !== nodeRing[v0]) {
-        cond[k][ed] = 0.38;
+        cond[k][ed] = 0.35;
       }
     }
   }
 
-  function projectConservedBudgets() {
+  function projectBudgets() {
     for (var c = 0; c < K; c++) {
       var soma = 0.0;
       var bridges = 0.0;
@@ -254,55 +271,178 @@
       var dc = cond[c];
       for (var n1 = 0; n1 < N; n1++) soma += mc[n1];
       for (var e1 = 0; e1 < M; e1++) bridges += KAPPA_BRIDGE * edgeLen[e1] * dc[e1];
-      var scale = BUDGET_PER_CORE / Math.max(1e-6, soma + bridges);
+      var scale = budgets[c] / Math.max(1e-6, soma + bridges);
       for (var n2 = 0; n2 < N; n2++) mc[n2] *= scale;
       for (var e2 = 0; e2 < M; e2++) dc[e2] *= scale;
     }
   }
 
-  projectConservedBudgets();
+  projectBudgets();
 
-  // Nutrient attractors (ambient foraging wave + pointer / console "oat flake")
-  var oatX = 0.0;
-  var oatY = 0.0;
-  var oatAmp = 0.0;
-  var targetOatX = 0.0;
-  var targetOatY = 0.0;
-  var targetOatAmp = 0.0;
+  // Pointer / console energy injection state
+  var ptrX = 0.0;
+  var ptrY = 0.0;
+  var ptrAmp = 0.0;
+  var targetPtrX = 0.0;
+  var targetPtrY = 0.0;
+  var targetPtrAmp = 0.0;
 
   var simTime = Math.random() * 40.0;
+
+  // Prim's maximum-conductance spanning tree per syncytial core:
+  // keeps every island a loop-free dendritic tree (pruning 3-, 4-, and n-cycles smoothly)
+  function computeReachability() {
+    for (var kc = 0; kc < K; kc++) {
+      var rArr = reachBuf[kc];
+      var mstArr = inMstBuf[kc];
+      var mc = mass[kc];
+      var dc = cond[kc];
+      for (var z = 0; z < N; z++) {
+        rArr[z] = 0.0;
+        mstVisited[z] = 0;
+        mstBestW[z] = -1.0;
+        mstBestE[z] = -1;
+        mstBestFrom[z] = -1;
+      }
+      for (var ze = 0; ze < M; ze++) mstArr[ze] = 0;
+
+      var rootIdx = 0;
+      var rootMass = -1.0;
+      for (var rn = 0; rn < N; rn++) {
+        if (mc[rn] > rootMass) {
+          rootMass = mc[rn];
+          rootIdx = rn;
+        }
+      }
+      coreRoots[kc] = rootIdx;
+      mstVisited[rootIdx] = 1;
+      rArr[rootIdx] = smooth01((rootMass - 0.05) / 0.10);
+
+      var rootNbrs = adj[rootIdx];
+      for (var a = 0; a < rootNbrs.length; a++) {
+        var rnb = rootNbrs[a].to;
+        var rei = rootNbrs[a].e;
+        mstBestW[rnb] = dc[rei] + 0.04 * mc[rnb];
+        mstBestE[rnb] = rei;
+        mstBestFrom[rnb] = rootIdx;
+      }
+
+      for (var step = 0; step < N - 1; step++) {
+        var pick = -1;
+        var bestW = 0.004;
+        for (var i = 0; i < N; i++) {
+          if (!mstVisited[i] && mstBestW[i] > bestW) {
+            bestW = mstBestW[i];
+            pick = i;
+          }
+        }
+        if (pick < 0) break;
+        mstVisited[pick] = 1;
+        var pe = mstBestE[pick];
+        var pfrom = mstBestFrom[pick];
+        mstArr[pe] = 1;
+        var bg = smooth01((dc[pe] - 0.025) / 0.08);
+        rArr[pick] = Math.min(rArr[pfrom], bg);
+
+        var pNbrs = adj[pick];
+        for (var b = 0; b < pNbrs.length; b++) {
+          var nb = pNbrs[b].to;
+          if (!mstVisited[nb]) {
+            var ei2 = pNbrs[b].e;
+            var candW = dc[ei2] + 0.04 * mc[nb];
+            if (candW > mstBestW[nb]) {
+              mstBestW[nb] = candW;
+              mstBestE[nb] = ei2;
+              mstBestFrom[nb] = pick;
+            }
+          }
+        }
+      }
+    }
+  }
 
   function stepDynamics(dt) {
     simTime += dt;
     var t = simTime;
 
-    // 1. Evaluate nutrient yield minus conformational fatigue
+    // 1. Open-system mouse energy injection & inter-core energy balance shift
+    if (ptrAmp > 0.01) {
+      corePtrShare[0] = 0.0;
+      corePtrShare[1] = 0.0;
+      corePtrShare[2] = 0.0;
+      for (var pi = 0; pi < N; pi++) {
+        var dp = hypDist(curX[pi], curY[pi], ptrX, ptrY);
+        var kern = Math.exp(-1.15 * dp * dp);
+        corePtrShare[0] += (mass[0][pi] + 0.08) * kern;
+        corePtrShare[1] += (mass[1][pi] + 0.08) * kern;
+        corePtrShare[2] += (mass[2][pi] + 0.08) * kern;
+      }
+      var shareSum = corePtrShare[0] + corePtrShare[1] + corePtrShare[2] + 1e-6;
+      for (var bk = 0; bk < K; bk++) {
+        var share = corePtrShare[bk] / shareSum;
+        var targetB = BASE_BUDGET * 0.92 + ptrAmp * (4.6 * share + 0.35);
+        budgets[bk] += dt * 1.10 * (targetB - budgets[bk]);
+      }
+    } else {
+      for (var hk = 0; hk < K; hk++) {
+        budgets[hk] += dt * 0.50 * (BASE_BUDGET - budgets[hk]);
+      }
+    }
+
+    computeReachability();
+
+    // 2. Empty-space penalty field U_i over visible reachable occupancy (eliminates dark-matter voids)
+    for (var vi2 = 0; vi2 < N; vi2++) {
+      var occV =
+        mass[0][vi2] * reachBuf[0][vi2] +
+        mass[1][vi2] * reachBuf[1][vi2] +
+        mass[2][vi2] * reachBuf[2][vi2];
+      var emptyDrive = 1.55 * Math.max(0.0, 1.0 - occV / 0.26);
+      var diffSum = 0.0;
+      var nbV = adj[vi2];
+      for (var dIdx = 0; dIdx < nbV.length; dIdx++) {
+        diffSum += vacuum[nbV[dIdx].to] - vacuum[vi2];
+      }
+      var harvest = 0.40 * occV * vacuum[vi2];
+      var nv = vacuum[vi2] + dt * (emptyDrive + 0.24 * diffSum - harvest);
+      nextVacuum[vi2] = nv < 0.15 ? 0.15 : nv > 1.95 ? 1.95 : nv;
+    }
+    for (var vi3 = 0; vi3 < N; vi3++) vacuum[vi3] = nextVacuum[vi3];
+
+    // 3. Local nutrient field = vacuum pull + slow foraging wave + mouse energy hotspot, discounted by fatigue
     for (var i = 0; i < N; i++) {
       var th = nodeTheta[i];
       var rg = nodeRing[i];
       var wave =
-        0.55 * Math.cos(2.0 * th - 0.18 * t) +
-        0.45 * Math.sin(3.0 * th + 0.14 * t + rg * 0.9) +
-        0.35 * Math.cos(th + 0.105 * t - rg * 1.1);
-      var base = (rg === 2 ? 0.85 : rg === 1 ? 0.70 : 0.64) + 0.44 * wave;
-      var oatBoost = 0.0;
-      if (oatAmp > 0.01) {
-        var doat = hypDist(curX[i], curY[i], oatX, oatY);
-        oatBoost = oatAmp * 0.85 * Math.exp(-1.15 * doat * doat);
+        0.34 *
+        (Math.cos(2.0 * th - 0.22 * t) +
+          0.75 * Math.sin(3.0 * th + 0.17 * t + rg * 0.9));
+      var pBoost = 0.0;
+      if (ptrAmp > 0.01) {
+        var dPtr = hypDist(curX[i], curY[i], ptrX, ptrY);
+        pBoost = ptrAmp * 1.15 * Math.exp(-1.1 * dPtr * dPtr);
       }
-      nutr[i] = Math.max(0.08, (base + oatBoost) * (1.0 - 0.68 * fatigue[i]));
+      nutr[i] = Math.max(
+        0.10,
+        (0.52 + 1.02 * vacuum[i] + wave + pBoost) * (1.0 - 0.56 * fatigue[i])
+      );
     }
 
-    // 2. Per-core Kirchhoff shuttle-streaming & Tero-Nakagaki conductance adaptation
+    // 4. Per-core Kirchhoff shuttle-streaming & Tero-Nakagaki dendritic adaptation
     for (var c = 0; c < K; c++) {
       var mc = mass[c];
       var dc = cond[c];
-      var r1 = mass[(c + 1) % 3];
-      var r2 = mass[(c + 2) % 3];
+      var rcArr = reachBuf[c];
+      var r1Idx = (c + 1) % 3;
+      var r2Idx = (c + 2) % 3;
+      var r1 = mass[r1Idx];
+      var r2 = mass[r2Idx];
+      var rr1 = reachBuf[r1Idx];
+      var rr2 = reachBuf[r2Idx];
 
       for (var z = 0; z < N; z++) degBuf[z] = 0.0;
       for (var e = 0; e < M; e++) {
-        var g = (dc[e] + 0.006) / edgeLen[e];
+        var g = (dc[e] + 0.008) / edgeLen[e];
         degBuf[edgeU[e]] += g;
         degBuf[edgeV[e]] += g;
       }
@@ -322,11 +462,15 @@
         var rivalNbr = 0.0;
         for (var a = 0; a < nbrs.length; a++) {
           var nb = nbrs[a].to;
-          nbrMass += mc[nb];
-          rivalNbr += r1[nb] + r2[nb];
+          nbrMass += mc[nb] * rcArr[nb];
+          rivalNbr += r1[nb] * rr1[nb] + r2[nb] * rr2[nb];
         }
-        var rival = r1[n1] + r2[n1] + 0.35 * rivalNbr;
-        var sVal = (mc[n1] + 0.15 * nbrMass) * (nutr[n1] - 1.42 * rival - meanNutr);
+        var rival =
+          (r1[n1] * rr1[n1] + r2[n1] * rr2[n1] + 0.24 * rivalNbr) *
+          (1.0 - 0.32 * fatigue[n1]);
+        var sVal =
+          (mc[n1] * rcArr[n1] + 0.30 * nbrMass) *
+          (nutr[n1] - 1.38 * rival - 0.76 * meanNutr);
         srcBuf[n1] = sVal;
         srcAvg += sVal;
       }
@@ -336,43 +480,47 @@
         pBuf[n2] = 0.0;
       }
 
-      // 14 Jacobi sweeps on tiny 30x30 SPD Laplacian
-      for (var it = 0; it < 14; it++) {
+      // 12 Jacobi sweeps on 60x60 SPD Kirchhoff Laplacian
+      for (var it = 0; it < 12; it++) {
         for (var n3 = 0; n3 < N; n3++) {
           var acc = srcBuf[n3];
           var nbList = adj[n3];
           for (var b = 0; b < nbList.length; b++) {
             var item = nbList[b];
-            acc += ((dc[item.e] + 0.006) / item.len) * pBuf[item.to];
+            acc += ((dc[item.e] + 0.008) / item.len) * pBuf[item.to];
           }
-          pNextBuf[n3] = acc / (degBuf[n3] + 0.03);
+          pNextBuf[n3] = acc / (degBuf[n3] + 0.035);
         }
         for (var n4 = 0; n4 < N; n4++) pBuf[n4] = pNextBuf[n4];
       }
 
-      // Update geodesic bridge conductances
+      // Update geodesic bridge conductances (non-MST cycle chords smoothly resorb so 3-, 4-, and n-cycles never form holes)
+      var mstC = inMstBuf[c];
       for (var ed = 0; ed < M; ed++) {
         var eu = edgeU[ed];
         var ev = edgeV[ed];
         var ln = edgeLen[ed];
-        var minM = Math.min(mc[eu], mc[ev]);
-        var maxM = Math.max(mc[eu], mc[ev]);
-        var cEff = dc[ed] + 0.010 * Math.min(mc[eu], mc[ev] + 0.15 * maxM) + 0.004 * minM;
+        var ruM = mc[eu] * rcArr[eu];
+        var rvM = mc[ev] * rcArr[ev];
+        var maxM = Math.max(ruM, rvM);
+        var cEff = dc[ed] + 0.016 * Math.min(ruM, rvM + 0.26 * maxM);
         var flux = Math.abs((cEff * (pBuf[eu] - pBuf[ev])) / ln);
-        var qMu = Math.pow(flux * 3.8, 1.85);
-        var reinforce = 1.04 * (qMu / (1.0 + qMu));
+        var qMu = Math.pow(flux * 4.2, 1.85);
+        var reinforce = 1.12 * (qMu / (1.0 + qMu));
 
-        var wits = triWitnesses[ed];
-        var loopPen = 0.0;
-        for (var w = 0; w < wits.length; w++) {
-          loopPen += Math.min(dc[wits[w][0]], dc[wits[w][1]]);
-        }
+        var isChord = mstC[ed] ? 0.0 : 1.0;
         var edgeFat = 0.5 * (fatigue[eu] + fatigue[ev]);
-        var rivalEdge = r1[eu] + r1[ev] + r2[eu] + r2[ev];
+        var rivalEdge =
+          r1[eu] * rr1[eu] + r1[ev] * rr1[ev] + r2[eu] * rr2[eu] + r2[ev] * rr2[ev];
+        var vacBonus =
+          maxM > 0.12 && rivalEdge < 0.16
+            ? 0.28 * Math.max(vacuum[eu], vacuum[ev]) * (0.045 + dc[ed])
+            : 0.0;
+        var growth = (reinforce + vacBonus) * (1.0 - 0.84 * isChord);
         var bridgeCost =
-          (0.32 + 0.24 * ln + 0.55 * edgeFat + 3.6 * loopPen + 1.55 * rivalEdge) * dc[ed];
+          (0.27 + 0.21 * ln + 0.54 * edgeFat + 2.95 * isChord + 1.65 * rivalEdge) * dc[ed];
 
-        nextCondBuf[ed] = Math.max(0.0, dc[ed] + dt * (reinforce - bridgeCost));
+        nextCondBuf[ed] = Math.max(0.0, dc[ed] + dt * (growth - bridgeCost));
       }
 
       for (var n5 = 0; n5 < N; n5++) {
@@ -390,64 +538,71 @@
         incFluxBuf[v2] += fl2;
       }
 
-      // Update somatic spore masses (with isolation starvation + conformational holding cost)
+      // Update somatic spore masses (disconnected pockets rapidly resorb into the connected tree)
       for (var n6 = 0; n6 < N; n6++) {
         var nb6 = adj[n6];
         var rivalN = 0.0;
         var sprout = 0.0;
         for (var s = 0; s < nb6.length; s++) {
           var nbIdx = nb6[s].to;
-          rivalN += r1[nbIdx] + r2[nbIdx];
-          sprout += dc[nb6[s].e] * mc[nbIdx];
+          rivalN += r1[nbIdx] * rr1[nbIdx] + r2[nbIdx] * rr2[nbIdx];
+          sprout += dc[nb6[s].e] * mc[nbIdx] * rcArr[nbIdx];
         }
-        var rivalTot = r1[n6] + r2[n6] + 0.30 * rivalN;
-        var bridgedFactor = 1.0 - Math.exp(-incDBuf[n6] / 0.145);
-        var isolationCost = 0.92 * (1.0 - bridgedFactor) * mc[n6];
-        var gain = (0.62 * bridgedFactor * mc[n6] + 0.24 * sprout + 0.36 * incFluxBuf[n6]) * nutr[n6];
-        var holdingCost = (0.28 + 0.60 * fatigue[n6] + 0.46 * mc[n6] + 2.25 * rivalTot) * mc[n6];
+        var rivalTot =
+          (r1[n6] * rr1[n6] + r2[n6] * rr2[n6] + 0.22 * rivalN) *
+          (1.0 - 0.30 * fatigue[n6]);
+        var bridgedFactor = (1.0 - Math.exp(-incDBuf[n6] / 0.12)) * rcArr[n6];
+        var isolationCost = 2.40 * (1.0 - bridgedFactor) * mc[n6];
+        var gain = (0.58 * bridgedFactor * mc[n6] + 0.35 * sprout + 0.35 * incFluxBuf[n6]) * nutr[n6];
+        var holdingCost = (0.24 + 0.60 * fatigue[n6] + 2.10 * rivalTot + 0.90 * mc[n6]) * mc[n6];
         mc[n6] = Math.max(0.0, mc[n6] + dt * (gain - holdingCost - isolationCost));
       }
     }
 
-    // 3. Accrue & recover conformational holding fatigue h_i(t)
+    // 5. Accrue & recover conformational holding fatigue h_i(t)
     for (var nf = 0; nf < N; nf++) {
-      var occ = mass[0][nf] + mass[1][nf] + mass[2][nf];
+      var occ =
+        mass[0][nf] * reachBuf[0][nf] +
+        mass[1][nf] * reachBuf[1][nf] +
+        mass[2][nf] * reachBuf[2][nf];
       var edgeOcc = 0.0;
       var nbf = adj[nf];
       for (var q = 0; q < nbf.length; q++) {
         var eiq = nbf[q].e;
         edgeOcc += cond[0][eiq] + cond[1][eiq] + cond[2][eiq];
       }
-      var df = 0.14 * (occ * occ + 0.22 * edgeOcc) - 0.14 * fatigue[nf];
+      var df = 0.16 * (occ * occ + 0.20 * edgeOcc) - 0.13 * fatigue[nf];
       fatigue[nf] = Math.max(0.0, Math.min(1.0, fatigue[nf] + dt * df));
     }
 
-    // 4. Enforce exact protoplasmic mass-energy conservation per syncytial core
-    projectConservedBudgets();
+    // 6. Project onto each core's active metabolic budget B_k(t)
+    projectBudgets();
   }
 
-  // Warm-start 260 steps (~13s simulated foraging) so frame 0 opens in a mature dendritic state
-  for (var warm = 0; warm < 260; warm++) {
+  // Warm-start 300 steps (~15s simulated foraging) so frame 0 opens densely packed and interlocked
+  for (var warm = 0; warm < 300; warm++) {
     stepDynamics(0.05);
   }
 
   // --- 3. WebGL Hyperbolic Metaball & Geodesic Saddle-Bridge Shader ---
+  // Uniform vector count: 60 + 72 + 72 + 3 = 207 vec4s (< 224 WebGL1 hardware floor)
   var vsSrc =
     "attribute vec2 a_pos;" +
     "varying vec2 v_p;" +
     "void main() {" +
-    "  v_p = vec2(a_pos.x, -a_pos.y) * 1.05;" +
+    "  v_p = vec2(a_pos.x, -a_pos.y) * 1.03;" +
     "  gl_Position = vec4(a_pos, 0.0, 1.0);" +
     "}";
 
   var fsSrc =
     "precision highp float;" +
     "varying vec2 v_p;" +
-    "uniform vec4 u_nodes[30];" +
-    "uniform vec4 u_segA[30];" +
-    "uniform vec4 u_segB[30];" +
+    "uniform vec4 u_nodes[60];" +
+    "uniform vec4 u_segA[78];" +
+    "uniform vec4 u_segB[78];" +
     "uniform vec4 u_ink;" +
-    "uniform vec3 u_view;" + // x: pixel AA scale, y: time, z: pulse strength
+    "uniform vec4 u_ptr;" + // xy: pointer in disk, z: pointer energy amp, w: time
+    "uniform vec2 u_view;" + // x: pixel AA scale, y: unused
     "float hypDist(vec2 u, float u2, vec2 q) {" +
     "  float q2 = dot(q, q);" +
     "  vec2 diff = u - q;" +
@@ -456,14 +611,15 @@
     "}" +
     "void main() {" +
     "  float u2 = dot(v_p, v_p);" +
-    "  if (u2 >= 0.93) {" +
+    "  if (u2 >= 0.96) {" +
     "    gl_FragColor = vec4(0.0);" +
     "    return;" +
     "  }" +
     "  vec2 u = v_p;" +
-    "  float ks = 19.5;" +
+    "  float r = sqrt(u2);" +
+    "  float ks = 24.5;" +
     "  vec3 sumCore = vec3(0.000001);" +
-    "  for (int i = 0; i < 30; i++) {" +
+    "  for (int i = 0; i < 60; i++) {" +
     "    vec4 nd = u_nodes[i];" +
     "    if (nd.z > 0.002) {" +
     "      float cIdx = floor(nd.w * 0.25);" +
@@ -475,7 +631,7 @@
     "      else sumCore.z += term;" +
     "    }" +
     "  }" +
-    "  for (int j = 0; j < 30; j++) {" +
+    "  for (int j = 0; j < 78; j++) {" +
     "    vec4 sb = u_segB[j];" +
     "    if (sb.w > 0.002) {" +
     "      vec4 sa = u_segA[j];" +
@@ -485,7 +641,7 @@
     "      vec2 den = vec2(1.0 - (z.x * u.x + z.y * u.y), z.y * u.x - z.x * u.y);" +
     "      float den2 = max(0.0001, dot(den, den));" +
     "      vec2 w = vec2(num.x * den.x + num.y * den.y, num.y * den.x - num.x * den.y) / den2;" +
-    "      float w2 = min(0.98, dot(w, w));" +
+    "      float w2 = min(0.985, dot(w, w));" +
     "      float tp = clamp(dot(w, v) * sb.x, 0.0, 1.0);" +
     "      vec2 q = v * tp;" +
     "      float dh = hypDist(w, w2, q);" +
@@ -499,20 +655,25 @@
     "  float p1 = max(phi.x, max(phi.y, phi.z));" +
     "  float p3 = min(phi.x, min(phi.y, phi.z));" +
     "  float p2 = (phi.x + phi.y + phi.z) - p1 - p3;" +
-    "  float dChan = 0.092;" +
-    "  float bx = 24.0 * (p2 + dChan);" +
-    "  float channelRepel = (bx > 16.0 ? bx : log(1.0 + exp(max(-18.0, bx)))) / 24.0;" +
+    "  float dChan = 0.072;" +
+    "  float bx = 28.0 * (p2 + dChan);" +
+    "  float channelRepel = (bx > 16.0 ? bx : log(1.0 + exp(max(-18.0, bx)))) / 28.0;" +
     "  float field = p1 - channelRepel;" +
-    "  float aa = u_view.x * (2.25 / max(0.18, 1.0 - u2));" +
-    "  float rim = smoothstep(0.985, 0.90, sqrt(u2));" +
-    "  float silhouette = smoothstep(-aa, aa, field) * rim;" +
+    "  float aa = u_view.x * (2.2 / max(0.16, 1.0 - u2));" +
+    "  float rim = smoothstep(0.975, 0.87, r);" +
+    "  float wash = mix(0.24, 1.0, smoothstep(0.94, 0.28, r));" +
+    "  if (u_ptr.z > 0.01) {" +
+    "    float dPtr = length(u - u_ptr.xy);" +
+    "    wash = min(1.08, wash + 0.38 * u_ptr.z * exp(-4.5 * dPtr * dPtr));" +
+    "  }" +
+    "  float silhouette = smoothstep(-aa, aa, field) * rim * wash;" +
     "  if (silhouette <= 0.001) {" +
     "    gl_FragColor = vec4(0.0);" +
     "    return;" +
     "  }" +
-    "  float endo = smoothstep(0.015, 0.095, field);" +
-    "  float shuttle = 0.5 + 0.5 * sin(u_view.y * 1.15 - sqrt(u2) * 5.2);" +
-    "  float density = 0.86 + 0.14 * endo * (0.65 + 0.35 * shuttle);" +
+    "  float endo = smoothstep(0.010, 0.068, field);" +
+    "  float shuttle = 0.5 + 0.5 * sin(u_ptr.w * 1.25 - r * 6.0);" +
+    "  float density = 0.84 + 0.16 * endo * (0.62 + 0.38 * shuttle);" +
     "  float mask = silhouette * density * u_ink.a;" +
     "  gl_FragColor = vec4(u_ink.rgb * mask, mask);" +
     "}";
@@ -553,14 +714,14 @@
   var uSegALoc = gl.getUniformLocation(prog, "u_segA[0]");
   var uSegBLoc = gl.getUniformLocation(prog, "u_segB[0]");
   var uInkLoc = gl.getUniformLocation(prog, "u_ink");
+  var uPtrLoc = gl.getUniformLocation(prog, "u_ptr");
   var uViewLoc = gl.getUniformLocation(prog, "u_view");
 
-  var nodeUniforms = new Float32Array(30 * 4);
-  var segAUniforms = new Float32Array(30 * 4);
-  var segBUniforms = new Float32Array(30 * 4);
+  var nodeUniforms = new Float32Array(N * 4);
+  var segAUniforms = new Float32Array(MAX_BRIDGES * 4);
+  var segBUniforms = new Float32Array(MAX_BRIDGES * 4);
   var pullTmp = new Float32Array(2);
 
-  // Pre-allocated bridge ranking array
   var edgeRanks = [];
   for (var erIdx = 0; erIdx < M; erIdx++) {
     edgeRanks.push({ ei: erIdx, k: 0, val: 0.0 });
@@ -578,58 +739,30 @@
   var wallTime = 0.0;
 
   function packUniforms(t) {
-    // Gentle hyperbolic Mobius drift + slow rotation (isometric on H^2)
-    var driftTheta = 0.018 * t;
+    var driftTheta = 0.016 * t;
     var cosT = Math.cos(driftTheta);
     var sinT = Math.sin(driftTheta);
-    var ax = 0.036 * Math.cos(t * 0.072) + mobX;
-    var ay = 0.036 * Math.sin(t * 0.057) + mobY;
+    var ax = 0.032 * Math.cos(t * 0.070) + mobX;
+    var ay = 0.032 * Math.sin(t * 0.055) + mobY;
 
     for (var i = 0; i < N; i++) {
       mobiusTransform(baseX[i], baseY[i], cosT, sinT, ax, ay, curX, curY, i);
-      maxIncEdgeBuf[i] = 0.0;
       for (var rc = 0; rc < K; rc++) {
-        reachBuf[rc][i] = 0.0;
         tipAmpFloor[rc][i] = 0.0;
         tipRadFloor[rc][i] = 0.0;
       }
     }
 
-    // Compute smooth reachability from each core's primary nucleus so orphan fragments never float detached
-    for (var kc = 0; kc < K; kc++) {
-      var rootIdx = 0;
-      var rootMass = -1.0;
-      for (var rn = 0; rn < N; rn++) {
-        if (mass[kc][rn] > rootMass) {
-          rootMass = mass[kc][rn];
-          rootIdx = rn;
-        }
-      }
-      coreRoots[kc] = rootIdx;
-      reachBuf[kc][rootIdx] = smooth01((rootMass - 0.08) / 0.14);
-      for (var hop = 0; hop < 5; hop++) {
-        for (var re = 0; re < M; re++) {
-          var bg = smooth01((cond[kc][re] - 0.045) / 0.12);
-          if (bg > 0.001) {
-            var ru = edgeU[re];
-            var rv = edgeV[re];
-            var viaU = Math.min(reachBuf[kc][ru], bg);
-            var viaV = Math.min(reachBuf[kc][rv], bg);
-            if (viaU > reachBuf[kc][rv]) reachBuf[kc][rv] = viaU;
-            if (viaV > reachBuf[kc][ru]) reachBuf[kc][ru] = viaV;
-          }
-        }
-      }
-    }
+    computeReachability();
 
-    // Rank active geodesic bridges (gated by syncytial reachability and anchor mass)
+    // Score & rank geodesic bridges
     for (var e = 0; e < M; e++) {
       var eu = edgeU[e];
       var ev = edgeV[e];
       var bestK = 0;
       var bestScore = -1.0;
       for (var ek = 0; ek < K; ek++) {
-        var anchorM = smooth01((Math.max(mass[ek][eu], mass[ek][ev]) - 0.09) / 0.14);
+        var anchorM = smooth01((Math.max(mass[ek][eu], mass[ek][ev]) - 0.075) / 0.12);
         var reachE = Math.max(reachBuf[ek][eu], reachBuf[ek][ev]);
         var effD = cond[ek][e] * anchorM * reachE;
         if (effD > bestScore) {
@@ -646,11 +779,11 @@
       return b.val - a.val;
     });
 
-    // Pack top 30 active hyperbolic geodesic bridges & enforce rounded hyaline spore caps on every active tip
-    for (var j = 0; j < 30; j++) {
+    // Pack top 72 active hyperbolic geodesic bridges & enforce rounded hyaline caps at every tip
+    for (var j = 0; j < MAX_BRIDGES; j++) {
       var ob = j * 4;
       var item = edgeRanks[j];
-      var eAmp = smooth01((item.val - 0.048) / 0.13);
+      var eAmp = smooth01((item.val - 0.045) / 0.11);
       if (eAmp > 0.002) {
         var ei2 = item.ei;
         var uIdx = edgeU[ei2];
@@ -659,12 +792,12 @@
         var uy = curY[uIdx];
         var vx = curX[vIdx];
         var vy = curY[vIdx];
-        mobiusPullback(vx, vy, ux, uy, pullTmp, 0);
+        mobiusPullback(vx, vy, ux, uy, pullTmp);
         var wx = pullTmp[0];
         var wy = pullTmp[1];
         var invV2 = 1.0 / Math.max(1e-5, wx * wx + wy * wy);
         var rMid2 = 0.25 * ((ux + vx) * (ux + vx) + (uy + vy) * (uy + vy));
-        var waist = (0.078 + 0.050 * Math.min(1.15, item.val)) * (1.0 + 0.44 * rMid2);
+        var waist = (0.058 + 0.038 * Math.min(1.15, item.val)) * (1.0 + 0.34 * rMid2);
 
         segAUniforms[ob] = ux;
         segAUniforms[ob + 1] = uy;
@@ -676,7 +809,7 @@
         segBUniforms[ob + 2] = item.k;
         segBUniforms[ob + 3] = eAmp;
 
-        var capRad = waist * 1.26;
+        var capRad = waist * 1.28;
         if (eAmp > tipAmpFloor[item.k][uIdx]) tipAmpFloor[item.k][uIdx] = eAmp;
         if (eAmp > tipAmpFloor[item.k][vIdx]) tipAmpFloor[item.k][vIdx] = eAmp;
         if (capRad > tipRadFloor[item.k][uIdx]) tipRadFloor[item.k][uIdx] = capRad;
@@ -693,13 +826,13 @@
       }
     }
 
-    // Pack all 30 lattice vertices (connected to nucleus + always capping every active bridge tip)
+    // Pack all 60 lattice vertices (strictly tied to active tree bridges so zero orphan dots float)
     for (var n = 0; n < N; n++) {
       var o = n * 4;
       var ck = 0;
       var bestNodeAmp = -1.0;
       for (var nk = 0; nk < K; nk++) {
-        var mAmp = smooth01((mass[nk][n] - 0.055) / 0.16) * reachBuf[nk][n];
+        var mAmp = smooth01((mass[nk][n] - 0.05) / 0.13) * reachBuf[nk][n];
         var candAmp = n === coreRoots[nk] ? mAmp : tipAmpFloor[nk][n];
         if (candAmp > bestNodeAmp) {
           bestNodeAmp = candAmp;
@@ -710,7 +843,7 @@
       if (bestNodeAmp > 0.002) {
         var r2 = curX[n] * curX[n] + curY[n] * curY[n];
         var mv = mass[ck][n];
-        var baseRad = (0.146 + 0.074 * Math.min(1.15, mv)) * (1.0 + 0.50 * r2);
+        var baseRad = (0.112 + 0.054 * Math.min(1.15, mv)) * (1.0 + 0.36 * r2);
         var rad = Math.max(baseRad, tipRadFloor[ck][n]);
         nodeUniforms[o] = curX[n];
         nodeUniforms[o + 1] = curY[n];
@@ -744,11 +877,12 @@
     gl.uniform4fv(uNodesLoc, nodeUniforms);
     gl.uniform4fv(uSegALoc, segAUniforms);
     gl.uniform4fv(uSegBLoc, segBUniforms);
-    gl.uniform3f(uViewLoc, pxScale, t, 1.0);
+    gl.uniform4f(uPtrLoc, ptrX, ptrY, ptrAmp, t);
+    gl.uniform2f(uViewLoc, pxScale, 0.0);
 
     if (isDark) {
       if (isRed) gl.uniform4f(uInkLoc, 0.31, 0.19, 0.19, 0.66);
-      else gl.uniform4f(uInkLoc, 0.255, 0.205, 0.214, 0.64);
+      else gl.uniform4f(uInkLoc, 0.255, 0.205, 0.214, 0.65);
     } else {
       if (isRed) gl.uniform4f(uInkLoc, 0.905, 0.808, 0.785, 1.0);
       else gl.uniform4f(uInkLoc, 0.892, 0.828, 0.808, 1.0);
@@ -765,10 +899,14 @@
     organism: "Physarum polycephalum (Amoebozoa: Mycetozoa — acellular syncytial slime mold)",
     disambiguation:
       "Named after the multi-nucleate slime-mold syncytium (lowercase 'plasmodium'), NOT the parasitic apicomplexan genus Plasmodium. Same Greek root ('plasma' = something molded); opposite politics.",
-    geometry: "Poincare disk model of H^2 — 30-vertex, 78-edge quasi-{3,7} hyperbolic lattice",
+    geometry: "Poincare disk model of H^2 — 60-vertex, 162-edge 4-shell quasi-{3,7} hyperbolic lattice",
     ledger: function () {
       var cores = [];
       var totalEnergy = 0.0;
+      var occupiedTotal = 0;
+      for (var ni2 = 0; ni2 < N; ni2++) {
+        if (Math.max(mass[0][ni2], mass[1][ni2], mass[2][ni2]) > 0.10) occupiedTotal++;
+      }
       for (var c = 0; c < K; c++) {
         var soma = 0.0;
         var bridgeInvest = 0.0;
@@ -776,11 +914,11 @@
         var activeBridges = 0;
         for (var i = 0; i < N; i++) {
           soma += mass[c][i];
-          if (mass[c][i] > 0.14) activeSpores++;
+          if (mass[c][i] > 0.10) activeSpores++;
         }
         for (var e = 0; e < M; e++) {
           bridgeInvest += KAPPA_BRIDGE * edgeLen[e] * cond[c][e];
-          if (cond[c][e] > 0.12) activeBridges++;
+          if (cond[c][e] > 0.08) activeBridges++;
         }
         var tot = soma + bridgeInvest;
         totalEnergy += tot;
@@ -788,16 +926,24 @@
           core: c,
           somaticMass: +soma.toFixed(4),
           bridgeInvestment: +bridgeInvest.toFixed(4),
-          conservedTotal: +tot.toFixed(4),
+          activeBudget: +tot.toFixed(4),
+          restingBudget: BASE_BUDGET,
           activeSpores: activeSpores,
           activeBridges: activeBridges
         });
       }
       var meanFatigue = 0.0;
-      for (var f = 0; f < N; f++) meanFatigue += fatigue[f];
+      var meanVacuum = 0.0;
+      for (var f = 0; f < N; f++) {
+        meanFatigue += fatigue[f];
+        meanVacuum += vacuum[f];
+      }
       return {
-        conservedCollectiveBudget: +totalEnergy.toFixed(4),
-        targetBudget: +(K * BUDGET_PER_CORE).toFixed(4),
+        collectiveEnergy: +totalEnergy.toFixed(4),
+        restingEquilibriumEnergy: +(K * BASE_BUDGET).toFixed(4),
+        mouseEnergyInjection: +(totalEnergy - K * BASE_BUDGET).toFixed(4),
+        spaceOccupancy: occupiedTotal + "/" + N,
+        meanVacuumPotential: +(meanVacuum / N).toFixed(4),
         meanConformationalFatigue: +(meanFatigue / N).toFixed(4),
         cores: cores
       };
@@ -811,11 +957,11 @@
         px *= s;
         py *= s;
       }
-      targetOatX = px;
-      targetOatY = py;
-      targetOatAmp = 1.35;
+      targetPtrX = px;
+      targetPtrY = py;
+      targetPtrAmp = 1.45;
       renderHook();
-      return "Oat flake placed at Poincare disk (" + px.toFixed(2) + ", " + py.toFixed(2) + "). Watch nearby pseudopods reallocate.";
+      return "Energy + oat flake injected at Poincare disk (" + px.toFixed(2) + ", " + py.toFixed(2) + ").";
     }
   };
 
@@ -835,14 +981,14 @@
       function (ev) {
         var rect = canvas.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
-        var nx = (((ev.clientX - rect.left) / rect.width) * 2.0 - 1.0) * 1.05;
-        var ny = (((ev.clientY - rect.top) / rect.height) * 2.0 - 1.0) * 1.05;
-        if (nx * nx + ny * ny < 0.76) {
-          targetOatX = nx;
-          targetOatY = ny;
-          targetOatAmp = 1.1;
-          targetMobX = nx * 0.065;
-          targetMobY = ny * 0.065;
+        var nx = (((ev.clientX - rect.left) / rect.width) * 2.0 - 1.0) * 1.03;
+        var ny = (((ev.clientY - rect.top) / rect.height) * 2.0 - 1.0) * 1.03;
+        if (nx * nx + ny * ny < 0.84) {
+          targetPtrX = nx;
+          targetPtrY = ny;
+          targetPtrAmp = 1.25;
+          targetMobX = nx * 0.068;
+          targetMobY = ny * 0.068;
         }
       },
       { passive: true }
@@ -868,17 +1014,16 @@
     last = now;
     wallTime += dt;
 
-    oatX += (targetOatX - oatX) * Math.min(1.0, dt * 3.8);
-    oatY += (targetOatY - oatY) * Math.min(1.0, dt * 3.8);
-    oatAmp += (targetOatAmp - oatAmp) * Math.min(1.0, dt * 2.8);
-    mobX += (targetMobX - mobX) * Math.min(1.0, dt * 2.0);
-    mobY += (targetMobY - mobY) * Math.min(1.0, dt * 2.0);
-    targetOatAmp *= Math.pow(0.52, dt);
+    ptrX += (targetPtrX - ptrX) * Math.min(1.0, dt * 4.2);
+    ptrY += (targetPtrY - ptrY) * Math.min(1.0, dt * 4.2);
+    ptrAmp += (targetPtrAmp - ptrAmp) * Math.min(1.0, dt * 3.0);
+    mobX += (targetMobX - mobX) * Math.min(1.0, dt * 2.1);
+    mobY += (targetMobY - mobY) * Math.min(1.0, dt * 2.1);
+    targetPtrAmp *= Math.pow(0.48, dt);
     targetMobX *= Math.pow(0.55, dt);
     targetMobY *= Math.pow(0.55, dt);
 
-    // Run slime-mold foraging dynamics at a calm, meditative biological pace
-    stepDynamics(dt * 0.85);
+    stepDynamics(dt * 0.88);
     renderAt(wallTime);
   }
   requestAnimationFrame(loop);
