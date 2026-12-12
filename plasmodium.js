@@ -42,6 +42,7 @@
 
   /* @plasmodium-cfg-start */
   var CFG = {
+    syncytia: 3,
     rho0: 0.42,
     rho1: 1.08,
     rho2: 1.79,
@@ -395,27 +396,47 @@
     }
   }
 
-  // --- 2. Double-Buffered Full-Colonization Multi-Core Physarum ODE ---
-  var K = 3;
-  var budgets = new Float32Array([CFG.baseBudget, CFG.baseBudget, CFG.baseBudget]);
+  // --- 2. Unconstrained Core-Free Full-Colonization Physarum ODE (MAX_K = 4) ---
+  var MAX_K = 4;
+  function activeK() {
+    var v = Math.round(CFG.syncytia);
+    return v < 1 ? 1 : v > MAX_K ? MAX_K : v;
+  }
 
-  var mass = [new Float32Array(N), new Float32Array(N), new Float32Array(N)];
-  var nextMass = [new Float32Array(N), new Float32Array(N), new Float32Array(N)];
-  var cond = [new Float32Array(M), new Float32Array(M), new Float32Array(M)];
-  var nextCond = [new Float32Array(M), new Float32Array(M), new Float32Array(M)];
-  var reach = [new Float32Array(N), new Float32Array(N), new Float32Array(N)];
+  var budgets = new Float32Array([CFG.baseBudget, CFG.baseBudget, CFG.baseBudget, 0.0]);
+  var harvestBuf = new Float32Array(MAX_K);
+
+  var mass = [];
+  var nextMass = [];
+  var cond = [];
+  var nextCond = [];
+  var reach = [];
+  var trunkLoad = [];
+  var dispNodeAmp = [];
+  var velNodeAmp = [];
+  var dispEdgeAmp = [];
+  var velEdgeAmp = [];
+  for (var ka = 0; ka < MAX_K; ka++) {
+    mass.push(new Float32Array(N));
+    nextMass.push(new Float32Array(N));
+    cond.push(new Float32Array(M));
+    nextCond.push(new Float32Array(M));
+    reach.push(new Float32Array(N));
+    trunkLoad.push(new Float32Array(M));
+    dispNodeAmp.push(new Float32Array(N));
+    velNodeAmp.push(new Float32Array(N));
+    dispEdgeAmp.push(new Float32Array(M));
+    velEdgeAmp.push(new Float32Array(M));
+  }
   var reachTmp = new Float32Array(N);
+  var connMass = new Float32Array(N);
+  var subMassBuf = new Float32Array(N);
+  var dfsOrder = new Int32Array(N);
 
   var vacuum = new Float32Array(N);
   var nextVacuum = new Float32Array(N);
   var fatigue = new Float32Array(N);
   var nutr = new Float32Array(N);
-
-  // Critically damped second-order display filters (tau = 0.22s) -> strict C^1 time smoothness
-  var dispNodeAmp = [new Float32Array(N), new Float32Array(N), new Float32Array(N)];
-  var velNodeAmp = [new Float32Array(N), new Float32Array(N), new Float32Array(N)];
-  var dispEdgeAmp = [new Float32Array(M), new Float32Array(M), new Float32Array(M)];
-  var velEdgeAmp = [new Float32Array(M), new Float32Array(M), new Float32Array(M)];
 
   for (var vi = 0; vi < N; vi++) vacuum[vi] = 0.6;
 
@@ -425,67 +446,248 @@
   var pNextBuf = new Float32Array(N);
   var incDBuf = new Float32Array(N);
   var incFluxBuf = new Float32Array(N);
-  var corePtrShare = new Float32Array(K);
+  var corePtrShare = new Float32Array(MAX_K);
 
-  // Seed 3 permanent inner nuclei (nodes 0, 1, 2) + full sector colonization
-  for (var k = 0; k < K; k++) {
-    var sector = rot0 + (k * 2.0 * Math.PI) / K;
+  // Off-center asymmetric Voronoi seeding across all 30 vertices (zero pinned center nuclei!)
+  function seedUnconstrained(kCount) {
+    var seedRot = Math.random() * Math.PI * 2.0;
+    var cs = Math.cos(seedRot);
+    var ss = Math.sin(seedRot);
+    var rawSeeds = [
+      [-0.14, 0.06],
+      [0.44, -0.24],
+      [-0.32, -0.36],
+      [0.18, 0.48]
+    ];
+    var seeds = [];
+    for (var si = 0; si < kCount; si++) {
+      seeds.push([
+        rawSeeds[si][0] * cs - rawSeeds[si][1] * ss,
+        rawSeeds[si][0] * ss + rawSeeds[si][1] * cs
+      ]);
+    }
+    for (var ck0 = 0; ck0 < MAX_K; ck0++) {
+      budgets[ck0] = ck0 < kCount ? (3.0 * CFG.baseBudget) / kCount : 0.0;
+      for (var z0 = 0; z0 < N; z0++) mass[ck0][z0] = 0.0;
+      for (var z1 = 0; z1 < M; z1++) cond[ck0][z1] = 0.0;
+    }
     for (var ni = 0; ni < N; ni++) {
-      if (ni < 3) {
-        mass[k][ni] = ni === k ? 0.68 : 0.0;
-      } else {
-        var diff = (nodeTheta[ni] - sector + 0.08 + Math.PI) % (2.0 * Math.PI);
-        if (diff < 0) diff += 2.0 * Math.PI;
-        var angDist = Math.abs(diff - Math.PI);
-        if (angDist <= Math.PI / 3.0) {
-          mass[k][ni] = nodeRing[ni] === 1 ? 0.46 : 0.36;
+      var bestK = 0;
+      var bestD = 1e9;
+      for (var sk = 0; sk < kCount; sk++) {
+        var sd = hypDist(baseX[ni], baseY[ni], seeds[sk][0], seeds[sk][1]);
+        if (sd < bestD) {
+          bestD = sd;
+          bestK = sk;
         }
       }
+      mass[bestK][ni] = nodeRing[ni] === 2 ? 0.38 : 0.48;
     }
-    for (var ed = 0; ed < M; ed++) {
-      var u0 = edgeU[ed];
-      var v0 = edgeV[ed];
-      if (mass[k][u0] > 0.08 && mass[k][v0] > 0.08 && nodeRing[u0] !== nodeRing[v0]) {
-        cond[k][ed] = 0.40 - 0.06 * edgeLen[ed];
+    for (var k = 0; k < kCount; k++) {
+      for (var ed = 0; ed < M; ed++) {
+        var u0 = edgeU[ed];
+        var v0 = edgeV[ed];
+        if (mass[k][u0] > 0.08 && mass[k][v0] > 0.08) {
+          cond[k][ed] = 0.38 - 0.06 * edgeLen[ed] - (nodeRing[u0] === nodeRing[v0] ? 0.12 : 0.0);
+        }
       }
     }
   }
 
-  // Symmetric C^infinity soft-OR reachability from permanent nucleus k (zero parent-switch jumps)
+  // Smoothly germinate a newly enabled syncytium slot when CFG.syncytia increases live
+  function germinateSlotIfEmpty(slotIdx) {
+    var totM = 0.0;
+    for (var i = 0; i < N; i++) totM += mass[slotIdx][i];
+    if (totM > 0.15) return;
+    var bestCenter = 12;
+    var bestScore = -1e9;
+    for (var cand = 3; cand < N; cand++) {
+      var riv = 0.0;
+      for (var ok = 0; ok < MAX_K; ok++) {
+        if (ok !== slotIdx) riv += mass[ok][cand];
+      }
+      var sc = fatigue[cand] + 0.5 * vacuum[cand] - 0.8 * riv + (nodeRing[cand] === 2 ? 0.15 : 0.0);
+      if (sc > bestScore) {
+        bestScore = sc;
+        bestCenter = cand;
+      }
+    }
+    mass[slotIdx][bestCenter] = 0.55;
+    var nbs = adj[bestCenter];
+    for (var a = 0; a < nbs.length; a++) {
+      var nb = nbs[a].to;
+      mass[slotIdx][nb] = 0.38;
+      cond[slotIdx][nbs[a].e] = 0.34;
+    }
+    budgets[slotIdx] = Math.max(budgets[slotIdx], (3.0 * CFG.baseBudget) / activeK() * 0.65);
+  }
+
+  seedUnconstrained(activeK());
+
+  // Root-free globally Lipschitz widest-path connected biomass + smooth structural trunk load
   function updateSoftReach() {
-    for (var c = 0; c < K; c++) {
-      var rc = reach[c];
+    var kAct = activeK();
+    for (var c = 0; c < MAX_K; c++) {
+      var mc = mass[c];
       var dc = cond[c];
-      for (var z = 0; z < N; z++) rc[z] = z === c ? 1.0 : 0.0;
-      for (var hop = 0; hop < 4; hop++) {
-        for (var i = 0; i < N; i++) {
-          if (i === c) {
-            reachTmp[i] = 1.0;
-            continue;
+      var rc = reach[c];
+      var tLoad = trunkLoad[c];
+      var i;
+      for (i = 0; i < M; i++) {
+        mstInTree[i] = 0;
+        tLoad[i] = 0.0;
+      }
+      if (c >= kAct) {
+        for (i = 0; i < N; i++) rc[i] = 0.0;
+        continue;
+      }
+      for (i = 0; i < N; i++) {
+        mstVisited[i] = 0;
+        mstBestW[i] = -1.0;
+        mstBestE[i] = -1;
+        treeAdjCount[i] = 0;
+      }
+      for (var start = 0; start < N; start++) {
+        if (mstVisited[start]) continue;
+        mstVisited[start] = 1;
+        var sNbrs = adj[start];
+        for (var a = 0; a < sNbrs.length; a++) {
+          var snb = sNbrs[a].to;
+          var sei = sNbrs[a].e;
+          var gw0 = smooth01((dc[sei] - 0.020) / 0.075);
+          if (!mstVisited[snb] && gw0 > mstBestW[snb]) {
+            mstBestW[snb] = gw0;
+            mstBestE[snb] = sei;
           }
-          var prod = 1.0;
-          var nbList = adj[i];
-          for (var a = 0; a < nbList.length; a++) {
-            var item = nbList[a];
-            var g = smooth01((dc[item.e] - 0.024) / 0.08);
-            prod *= 1.0 - rc[item.to] * g;
-          }
-          reachTmp[i] = 1.0 - prod;
         }
-        for (var j = 0; j < N; j++) rc[j] = reachTmp[j];
+        for (;;) {
+          var pick = -1;
+          var pw = 1e-6;
+          for (i = 0; i < N; i++) {
+            if (!mstVisited[i] && mstBestW[i] > pw) {
+              pw = mstBestW[i];
+              pick = i;
+            }
+          }
+          if (pick < 0) break;
+          mstVisited[pick] = 1;
+          var pe = mstBestE[pick];
+          mstInTree[pe] = 1;
+          var eu = edgeU[pe];
+          var ev = edgeV[pe];
+          var cu = treeAdjCount[eu];
+          var cv = treeAdjCount[ev];
+          if (cu < 8) {
+            treeAdjTo[eu * 8 + cu] = ev;
+            treeAdjEdge[eu * 8 + cu] = pe;
+            treeAdjCount[eu] = cu + 1;
+          }
+          if (cv < 8) {
+            treeAdjTo[ev * 8 + cv] = eu;
+            treeAdjEdge[ev * 8 + cv] = pe;
+            treeAdjCount[ev] = cv + 1;
+          }
+          var pNbrs = adj[pick];
+          for (var b = 0; b < pNbrs.length; b++) {
+            var pnb = pNbrs[b].to;
+            var pei = pNbrs[b].e;
+            var gw1 = smooth01((dc[pei] - 0.020) / 0.075);
+            if (!mstVisited[pnb] && gw1 > mstBestW[pnb]) {
+              mstBestW[pnb] = gw1;
+              mstBestE[pnb] = pei;
+            }
+          }
+        }
+      }
+
+      var wMax = 1e-6;
+      for (var s0 = 0; s0 < N; s0++) {
+        for (i = 0; i < N; i++) mstParent[i] = -1;
+        mstParent[s0] = s0;
+        reachTmp[s0] = 1.0;
+        var sp = 0;
+        mstStack[sp++] = s0;
+        var wSum = mc[s0];
+        while (sp > 0) {
+          var cur = mstStack[--sp];
+          var curG = reachTmp[cur];
+          var cnt = treeAdjCount[cur];
+          var baseOff = cur * 8;
+          for (var t = 0; t < cnt; t++) {
+            var nb = treeAdjTo[baseOff + t];
+            if (mstParent[nb] === -1) {
+              mstParent[nb] = cur;
+              var tei = treeAdjEdge[baseOff + t];
+              var eg = smooth01((dc[tei] - 0.020) / 0.075);
+              var ng = curG < eg ? curG : eg;
+              reachTmp[nb] = ng;
+              wSum += mc[nb] * ng;
+              mstStack[sp++] = nb;
+            }
+          }
+        }
+        connMass[s0] = wSum;
+        if (wSum > wMax) wMax = wSum;
+      }
+
+      for (i = 0; i < N; i++) {
+        rc[i] = smooth01((connMass[i] - 0.68 * wMax) / (0.24 * wMax + 1e-5));
+      }
+
+      // Smooth structural trunk cut-load L_e = 4 * M_A * M_B / M_comp^2 keeps roaming trees cohesive
+      for (i = 0; i < N; i++) {
+        mstParent[i] = -1;
+        mstParentE[i] = -1;
+      }
+      for (var root = 0; root < N; root++) {
+        if (mstParent[root] !== -1) continue;
+        mstParent[root] = root;
+        var ordLen = 0;
+        var sp2 = 0;
+        mstStack[sp2++] = root;
+        while (sp2 > 0) {
+          var u2 = mstStack[--sp2];
+          dfsOrder[ordLen++] = u2;
+          subMassBuf[u2] = mc[u2] * rc[u2];
+          var cnt2 = treeAdjCount[u2];
+          var b2 = u2 * 8;
+          for (var t2 = 0; t2 < cnt2; t2++) {
+            var v2 = treeAdjTo[b2 + t2];
+            if (mstParent[v2] === -1) {
+              mstParent[v2] = u2;
+              mstParentE[v2] = treeAdjEdge[b2 + t2];
+              mstStack[sp2++] = v2;
+            }
+          }
+        }
+        for (var oi = ordLen - 1; oi > 0; oi--) {
+          var ch = dfsOrder[oi];
+          subMassBuf[mstParent[ch]] += subMassBuf[ch];
+        }
+        var compTot = subMassBuf[root];
+        if (compTot > 0.05) {
+          for (var oi2 = 1; oi2 < ordLen; oi2++) {
+            var ch2 = dfsOrder[oi2];
+            var pe2 = mstParentE[ch2];
+            var mA = subMassBuf[ch2];
+            var mB = Math.max(0.0, compTot - mA);
+            tLoad[pe2] = (4.0 * mA * mB) / (compTot * compTot + 1e-5);
+          }
+        }
       }
     }
   }
 
   function projectBudgets() {
-    for (var c = 0; c < K; c++) {
+    var kAct = activeK();
+    for (var c = 0; c < MAX_K; c++) {
       var mc = mass[c];
       var dc = cond[c];
-      // Reserve basal nuclear floor on permanent home node c; keep rival nuclei disjoint
-      mc[c] = Math.max(mc[c], 0.50);
-      mc[(c + 1) % 3] = 0.0;
-      mc[(c + 2) % 3] = 0.0;
-
+      if (c >= kAct) {
+        for (var zn = 0; zn < N; zn++) mc[zn] *= 0.92;
+        for (var ze = 0; ze < M; ze++) dc[ze] *= 0.92;
+        continue;
+      }
       var soma = 0.0;
       var bridges = 0.0;
       for (var n1 = 0; n1 < N; n1++) soma += mc[n1];
@@ -510,41 +712,16 @@
   function stepSub(dt) {
     simTime += dt;
     var t = simTime;
-
-    // 1. Smooth pointer energy injection & inter-core energy balance shift (no discrete step threshold)
-    var pw = smooth01(ptrAmp / 0.14);
-    if (pw > 0.0001) {
-      corePtrShare[0] = 0.0;
-      corePtrShare[1] = 0.0;
-      corePtrShare[2] = 0.0;
-      for (var pi = 0; pi < N; pi++) {
-        var dp = hypDist(curX[pi], curY[pi], ptrX, ptrY);
-        var kern = Math.exp(-1.10 * dp * dp);
-        corePtrShare[0] += (mass[0][pi] + 0.08) * kern;
-        corePtrShare[1] += (mass[1][pi] + 0.08) * kern;
-        corePtrShare[2] += (mass[2][pi] + 0.08) * kern;
-      }
-      var shareSum = corePtrShare[0] + corePtrShare[1] + corePtrShare[2] + 1e-6;
-      for (var bk = 0; bk < K; bk++) {
-        var share = corePtrShare[bk] / shareSum;
-        var activeTarget = CFG.baseBudget * 0.92 + ptrAmp * (2.85 * share + 0.25);
-        var targetB = CFG.baseBudget + pw * (activeTarget - CFG.baseBudget);
-        budgets[bk] += dt * (0.50 + 0.55 * pw) * (targetB - budgets[bk]);
-      }
-    } else {
-      for (var hk = 0; hk < K; hk++) {
-        budgets[hk] += dt * 0.50 * (CFG.baseBudget - budgets[hk]);
-      }
-    }
+    var kAct = activeK();
+    var totRestBudget = 3.0 * CFG.baseBudget;
+    var equalShare = totRestBudget / kAct;
 
     updateSoftReach();
 
-    // 2. Fast empty-space colonization drive U_i
+    // 1. Fast empty-space colonization drive U_i across all active syncytia
     for (var vi2 = 0; vi2 < N; vi2++) {
-      var occV =
-        mass[0][vi2] * reach[0][vi2] +
-        mass[1][vi2] * reach[1][vi2] +
-        mass[2][vi2] * reach[2][vi2];
+      var occV = 0.0;
+      for (var ok0 = 0; ok0 < kAct; ok0++) occV += mass[ok0][vi2] * reach[ok0][vi2];
       var emptyDrive = CFG.vacuumDrive * smooth01((0.37 - occV) / 0.24);
       var diffSum = 0.0;
       var nbV = adj[vi2];
@@ -556,7 +733,8 @@
     }
     for (var vi3 = 0; vi3 < N; vi3++) vacuum[vi3] = nextVacuum[vi3];
 
-    // 3. Nutrient field = colonization vacuum + gentle traveling foraging wave + pointer energy
+    // 2. Nutrient field = colonization vacuum + gentle traveling foraging wave + pointer energy
+    var pw = smooth01(ptrAmp / 0.14);
     for (var i = 0; i < N; i++) {
       var th = nodeTheta[i];
       var rg = nodeRing[i];
@@ -575,19 +753,46 @@
       );
     }
 
-    // 4. Simultaneous double-buffered Kirchhoff shuttle-streaming & dendritic adaptation
-    for (var c = 0; c < K; c++) {
+    // 3. Organic nutrient-harvest + pointer energy budget competition (no rigid 1:1:1 symmetry lock!)
+    var harvSum = 1e-6;
+    var ptrSum = 1e-6;
+    for (var hk = 0; hk < kAct; hk++) {
+      var hVal = 0.35;
+      var pShare = 0.0;
+      for (var pi = 0; pi < N; pi++) {
+        var mEff = mass[hk][pi] * reach[hk][pi];
+        hVal += mEff * nutr[pi];
+        if (pw > 0.0001) {
+          var dp = hypDist(curX[pi], curY[pi], ptrX, ptrY);
+          pShare += (mEff + 0.06) * Math.exp(-1.10 * dp * dp);
+        }
+      }
+      harvestBuf[hk] = hVal;
+      corePtrShare[hk] = pShare;
+      harvSum += hVal;
+      ptrSum += pShare;
+    }
+    for (var bk = 0; bk < MAX_K; bk++) {
+      if (bk >= kAct) {
+        budgets[bk] += dt * 2.5 * (0.0 - budgets[bk]);
+        continue;
+      }
+      var organicTarget = 0.68 * totRestBudget * (harvestBuf[bk] / harvSum) + 0.32 * equalShare;
+      var minSurvive = 0.56 * equalShare;
+      if (organicTarget < minSurvive) organicTarget = minSurvive;
+      var ptrBonus = pw > 0.0001 ? pw * ptrAmp * (2.85 * (corePtrShare[bk] / ptrSum) + 0.20) : 0.0;
+      var targetB = organicTarget + ptrBonus;
+      budgets[bk] += dt * (0.38 + 0.55 * pw) * (targetB - budgets[bk]);
+    }
+
+    // 4. Simultaneous double-buffered Kirchhoff shuttle-streaming & unconstrained dendritic adaptation
+    for (var c = 0; c < kAct; c++) {
       var mc = mass[c];
       var dc = cond[c];
       var nmc = nextMass[c];
       var ndc = nextCond[c];
       var rcArr = reach[c];
-      var r1Idx = (c + 1) % 3;
-      var r2Idx = (c + 2) % 3;
-      var r1 = mass[r1Idx];
-      var r2 = mass[r2Idx];
-      var rr1 = reach[r1Idx];
-      var rr2 = reach[r2Idx];
+      var tLoad = trunkLoad[c];
 
       computeMinimaxAltCapacities(dc);
       for (var z = 0; z < N; z++) degBuf[z] = 0.0;
@@ -614,8 +819,11 @@
           nbrMass += mc[nb] * rcArr[nb];
         }
         nbrMass /= Math.max(1, nbrs.length);
-        var rivalHere =
-          (r1[n1] * rr1[n1] + r2[n1] * rr2[n1]) * (1.0 - 0.32 * fatigue[n1]);
+        var rivalSum = 0.0;
+        for (var rk = 0; rk < kAct; rk++) {
+          if (rk !== c) rivalSum += mass[rk][n1] * reach[rk][n1];
+        }
+        var rivalHere = rivalSum * (1.0 - 0.32 * fatigue[n1]);
         var sVal =
           (mc[n1] * rcArr[n1] + 0.95 * nbrMass) *
           (nutr[n1] - 1.55 * rivalHere - 0.72 * meanNutr);
@@ -644,10 +852,7 @@
       for (var ed = 0; ed < M; ed++) {
         var eu = edgeU[ed];
         var ev = edgeV[ed];
-        if ((eu < 3 && eu !== c) || (ev < 3 && ev !== c)) {
-          ndc[ed] = 0.0;
-          continue;
-        }
+        var tL = tLoad[ed];
         var ln = edgeLen[ed];
         var ruM = mc[eu] * rcArr[eu];
         var rvM = mc[ev] * rcArr[ev];
@@ -663,8 +868,14 @@
         var qMu = Math.pow(flux * 4.1, 1.80);
         var reinforce = 1.16 * (qMu / (1.0 + qMu));
 
-        var rivalU = r1[eu] * rr1[eu] + r2[eu] * rr2[eu];
-        var rivalV = r1[ev] * rr1[ev] + r2[ev] * rr2[ev];
+        var rivalU = 0.0;
+        var rivalV = 0.0;
+        for (var rk2 = 0; rk2 < kAct; rk2++) {
+          if (rk2 !== c) {
+            rivalU += mass[rk2][eu] * reach[rk2][eu];
+            rivalV += mass[rk2][ev] * reach[rk2][ev];
+          }
+        }
         var endOcc = Math.min(ruM + rivalU, rvM + rivalV);
         var vacGate =
           smooth01((maxM - 0.08) / 0.10) *
@@ -673,14 +884,15 @@
         var vacBonus = 0.48 * vacGate * Math.max(vacuum[eu], vacuum[ev]) * (0.06 + dc[ed]);
 
         var edgeFat = 0.5 * (fatigue[eu] + fatigue[ev]);
-        var growth = (reinforce + vacBonus) / (1.0 + CFG.cyclePenalty * cycPen);
+        var trunkBoost = 0.52 * tL * smooth01((dc[ed] - 0.03) / 0.08);
+        var growth = (reinforce + vacBonus + trunkBoost) / (1.0 + CFG.cyclePenalty * cycPen);
         var bridgeCost =
           (0.24 +
             0.18 * ln +
             0.12 * sameRing +
-            0.46 * edgeFat +
+            0.46 * edgeFat * (1.0 - 0.55 * tL) +
             (8.5 / 36.0) * CFG.cyclePenalty * cycPen +
-            2.45 * (rivalU + rivalV)) *
+            2.45 * (1.0 - 0.65 * tL) * (rivalU + rivalV)) *
           dc[ed];
 
         ndc[ed] = Math.max(0.0, dc[ed] + dt * (growth - bridgeCost));
@@ -702,10 +914,6 @@
       }
 
       for (var n6 = 0; n6 < N; n6++) {
-        if (n6 < 3 && n6 !== c) {
-          nmc[n6] = 0.0;
-          continue;
-        }
         var nb6 = adj[n6];
         var sprout = 0.0;
         for (var s = 0; s < nb6.length; s++) {
@@ -713,37 +921,37 @@
           sprout += ndc[nb6[s].e] * mc[nbIdx] * rcArr[nbIdx];
         }
         sprout *= 0.45;
-        var rivalI = r1[n6] * rr1[n6] + r2[n6] * rr2[n6];
-        var bridgedFactor =
-          n6 === c ? 1.0 : (1.0 - Math.exp(-incDBuf[n6] / 0.095)) * rcArr[n6];
+        var rivalI = 0.0;
+        for (var rk3 = 0; rk3 < kAct; rk3++) {
+          if (rk3 !== c) rivalI += mass[rk3][n6] * reach[rk3][n6];
+        }
+        var bridgedFactor = (1.0 - Math.exp(-incDBuf[n6] / 0.095)) * rcArr[n6];
         var totOccI = rivalI + mc[n6] * rcArr[n6];
         var colPull = 0.52 * smooth01((0.36 - totOccI) / 0.22) * sprout;
         var gain = (0.64 * bridgedFactor * mc[n6] + sprout + colPull + 0.34 * incFluxBuf[n6]) * nutr[n6];
         var holdingCost =
           (0.22 + 0.50 * fatigue[n6] + 2.95 * (1.0 - 0.26 * fatigue[n6]) * rivalI + 0.80 * mc[n6]) *
           mc[n6];
-        var isoCost = n6 === c ? 0.0 : 2.10 * (1.0 - bridgedFactor) * mc[n6];
+        var isoCost = 2.10 * (1.0 - bridgedFactor) * mc[n6];
         nmc[n6] = Math.max(0.0, mc[n6] + dt * (gain - holdingCost - isoCost));
       }
     }
 
     // Commit simultaneous double-buffered state
-    for (var ck = 0; ck < K; ck++) {
+    for (var ck = 0; ck < kAct; ck++) {
       for (var cn = 0; cn < N; cn++) mass[ck][cn] = nextMass[ck][cn];
       for (var ce = 0; ce < M; ce++) cond[ck][ce] = nextCond[ck][ce];
     }
 
     // 5. Accrue & recover conformational holding fatigue
     for (var nf = 0; nf < N; nf++) {
-      var occ =
-        mass[0][nf] * reach[0][nf] +
-        mass[1][nf] * reach[1][nf] +
-        mass[2][nf] * reach[2][nf];
+      var occ = 0.0;
+      for (var ok1 = 0; ok1 < kAct; ok1++) occ += mass[ok1][nf] * reach[ok1][nf];
       var edgeOcc = 0.0;
       var nbf = adj[nf];
       for (var q = 0; q < nbf.length; q++) {
         var eiq = nbf[q].e;
-        edgeOcc += cond[0][eiq] + cond[1][eiq] + cond[2][eiq];
+        for (var ok2 = 0; ok2 < kAct; ok2++) edgeOcc += cond[ok2][eiq];
       }
       edgeOcc /= Math.max(1, nbf.length);
       var df = 0.14 * (occ * occ + 0.35 * edgeOcc) - 0.16 * fatigue[nf];
@@ -754,19 +962,24 @@
     updateSoftReach();
 
     // 6. Advance critically damped second-order display filters (tau = 0.24s)
-    // Dominance-margin gating ensures two rival cores never draw concentric overlapping bulbs on the same vertex
     var tau = Math.max(0.05, CFG.smoothTau);
     var invTau2 = 1.0 / (tau * tau);
     var damp = 2.0 / tau;
     for (var fn = 0; fn < N; fn++) {
-      var m0 = mass[0][fn] * reach[0][fn];
-      var m1 = mass[1][fn] * reach[1][fn];
-      var m2 = mass[2][fn] * reach[2][fn];
-      for (var fk = 0; fk < K; fk++) {
-        var myM = fk === 0 ? m0 : fk === 1 ? m1 : m2;
-        var rivM = fk === 0 ? Math.max(m1, m2) : fk === 1 ? Math.max(m0, m2) : Math.max(m0, m1);
-        var domMargin = myM - rivM;
-        var targetNA = smooth01((myM - 0.04) / 0.10) * smooth01((domMargin - 0.012) / 0.085);
+      for (var fk = 0; fk < MAX_K; fk++) {
+        var targetNA = 0.0;
+        if (fk < kAct) {
+          var myM = mass[fk][fn] * reach[fk][fn];
+          var rivM = 0.0;
+          for (var ork = 0; ork < kAct; ork++) {
+            if (ork !== fk) {
+              var cm = mass[ork][fn] * reach[ork][fn];
+              if (cm > rivM) rivM = cm;
+            }
+          }
+          var domGate = kAct === 1 ? 1.0 : smooth01((myM - rivM - 0.012) / 0.085);
+          targetNA = smooth01((myM - 0.04) / 0.10) * domGate;
+        }
         var curNA = dispNodeAmp[fk][fn];
         var vNA = velNodeAmp[fk][fn];
         var accNA = (targetNA - curNA) * invTau2 - damp * vNA;
@@ -779,18 +992,29 @@
     for (var fe = 0; fe < M; fe++) {
       var eu2 = edgeU[fe];
       var ev2 = edgeV[fe];
-      for (var ek = 0; ek < K; ek++) {
-        var endR = Math.min(reach[ek][eu2], reach[ek][ev2]);
-        var myU = mass[ek][eu2] * reach[ek][eu2];
-        var myV = mass[ek][ev2] * reach[ek][ev2];
-        var r1k = (ek + 1) % 3;
-        var r2k = (ek + 2) % 3;
-        var rivU = Math.max(mass[r1k][eu2] * reach[r1k][eu2], mass[r2k][eu2] * reach[r2k][eu2]);
-        var rivV = Math.max(mass[r1k][ev2] * reach[r1k][ev2], mass[r2k][ev2] * reach[r2k][ev2]);
-        var domEnds =
-          smooth01((myU - rivU - 0.008) / 0.08) * smooth01((myV - rivV - 0.008) / 0.08);
-        var dv = cond[ek][fe] * endR;
-        var targetEA = smooth01((dv - 0.032) / 0.09) * domEnds;
+      for (var ek = 0; ek < MAX_K; ek++) {
+        var targetEA = 0.0;
+        if (ek < kAct) {
+          var endR = Math.min(reach[ek][eu2], reach[ek][ev2]);
+          var myU = mass[ek][eu2] * reach[ek][eu2];
+          var myV = mass[ek][ev2] * reach[ek][ev2];
+          var rivU2 = 0.0;
+          var rivV2 = 0.0;
+          for (var ork2 = 0; ork2 < kAct; ork2++) {
+            if (ork2 !== ek) {
+              var cuM = mass[ork2][eu2] * reach[ork2][eu2];
+              var cvM = mass[ork2][ev2] * reach[ork2][ev2];
+              if (cuM > rivU2) rivU2 = cuM;
+              if (cvM > rivV2) rivV2 = cvM;
+            }
+          }
+          var domEnds =
+            kAct === 1
+              ? 1.0
+              : smooth01((myU - rivU2 - 0.008) / 0.08) * smooth01((myV - rivV2 - 0.008) / 0.08);
+          var dv = cond[ek][fe] * endR;
+          targetEA = smooth01((dv - 0.032) / 0.09) * domEnds;
+        }
         var curEA = dispEdgeAmp[ek][fe];
         var vEA = velEdgeAmp[ek][fe];
         var accEA = (targetEA - curEA) * invTau2 - damp * vEA;
@@ -827,7 +1051,7 @@
     "precision highp float;" +
     "varying vec2 v_p;" +
     "uniform vec3 u_nodeGeo[30];" +
-    "uniform vec3 u_nodeAmp[30];" +
+    "uniform vec4 u_nodeAmp[30];" +
     "uniform vec4 u_edgeGeo[69];" +
     "uniform vec4 u_edgeAmp[69];" +
     "uniform vec4 u_ink;" +
@@ -846,31 +1070,31 @@
     "  if (bx < -18.0) return 0.0;" +
     "  return log(1.0 + exp(bx)) / beta;" +
     "}" +
-    "float rivalLSE(float a, float b) {" +
-    "  float m = max(a, b);" +
-    "  return m + log(exp(16.0 * (a - m)) + exp(16.0 * (b - m))) / 16.0;" +
+    "float rivalLSE3(float a, float b, float c) {" +
+    "  float m = max(a, max(b, c));" +
+    "  return m + log(exp(16.0 * (a - m)) + exp(16.0 * (b - m)) + exp(16.0 * (c - m))) / 16.0;" +
     "}" +
     "void main() {" +
     "  vec2 u = v_p;" +
     "  float u2 = min(0.9995, dot(u, u));" +
     "  float r = sqrt(u2);" +
     "  float ks = u_view.y;" +
-    "  vec3 sumCore = vec3(1e-11);" +
+    "  vec4 sumCore = vec4(1e-11);" +
     "  for (int i = 0; i < 30; i++) {" +
-    "    vec3 na = u_nodeAmp[i];" +
-    "    if (na.x + na.y + na.z > 0.0005) {" +
+    "    vec4 na = u_nodeAmp[i];" +
+    "    if (na.x + na.y + na.z + na.w > 0.0005) {" +
     "      vec3 ng = u_nodeGeo[i];" +
     "      float dh = hypDist(u, u2, ng.xy);" +
-    "      vec3 rads = vec3(ng.z) * (0.86 + 0.24 * na);" +
-    "      sumCore += na * exp(clamp(ks * (rads - vec3(dh)), -25.0, 11.0));" +
+    "      vec4 rads = vec4(ng.z) * (0.86 + 0.24 * na);" +
+    "      sumCore += na * exp(clamp(ks * (rads - vec4(dh)), -25.0, 11.0));" +
     "    }" +
     "  }" +
     "  for (int j = 0; j < 69; j++) {" +
-    "    vec4 ea = u_edgeAmp[j];" +
-    "    vec3 amps = ea.yzw;" +
-    "    if (amps.x + amps.y + amps.z > 0.0005) {" +
+    "    vec4 amps = u_edgeAmp[j];" +
+    "    if (amps.x + amps.y + amps.z + amps.w > 0.0005) {" +
     "      vec4 eg = u_edgeGeo[j];" +
-    "      vec2 z = eg.xy;" +
+    "      float isOuter = step(2.0, eg.x);" +
+    "      vec2 z = vec2(eg.x - 4.0 * isOuter, eg.y);" +
     "      vec2 v = eg.zw;" +
     "      vec2 num = u - z;" +
     "      vec2 den = vec2(1.0 - (z.x * u.x + z.y * u.y), z.y * u.x - z.x * u.y);" +
@@ -884,23 +1108,27 @@
     "      float tp = clamp(tanhHalf / vLen, 0.0, 1.0);" +
     "      vec2 q = v * tp;" +
     "      float dh = hypDist(w, w2, q);" +
-    "      vec3 waists = vec3(ea.x) * (0.82 + 0.28 * amps);" +
-    "      sumCore += 0.94 * amps * exp(clamp(ks * (waists - vec3(dh)), -25.0, 11.0));" +
+    "      float baseW = mix(u_tune.z, u_tune.w, isOuter);" +
+    "      vec4 waists = vec4(baseW) * (0.82 + 0.28 * amps);" +
+    "      sumCore += 0.94 * amps * exp(clamp(ks * (waists - vec4(dh)), -25.0, 11.0));" +
     "    }" +
     "  }" +
-    "  vec3 phi = log(sumCore) / ks;" +
+    "  vec4 phi = log(sumCore) / ks;" +
     "  float dChan = u_view.z;" +
-    "  float riv0 = rivalLSE(phi.y, phi.z);" +
-    "  float riv1 = rivalLSE(phi.z, phi.x);" +
-    "  float riv2 = rivalLSE(phi.x, phi.y);" +
+    "  float riv0 = rivalLSE3(phi.y, phi.z, phi.w);" +
+    "  float riv1 = rivalLSE3(phi.z, phi.w, phi.x);" +
+    "  float riv2 = rivalLSE3(phi.w, phi.x, phi.y);" +
+    "  float riv3 = rivalLSE3(phi.x, phi.y, phi.z);" +
     "  float narrow = max(0.0, 0.20 - dChan);" +
     "  float p0 = phi.x + 1.15 * narrow * smoothstep(-0.60, -0.12, riv0) * smoothstep(-0.38, 0.04, phi.x);" +
     "  float p1 = phi.y + 1.15 * narrow * smoothstep(-0.60, -0.12, riv1) * smoothstep(-0.38, 0.04, phi.y);" +
     "  float p2 = phi.z + 1.15 * narrow * smoothstep(-0.60, -0.12, riv2) * smoothstep(-0.38, 0.04, phi.z);" +
-    "  float f0 = p0 - softPlus(rivalLSE(p1, p2) + dChan - 0.015, 22.0);" +
-    "  float f1 = p1 - softPlus(rivalLSE(p2, p0) + dChan - 0.015, 22.0);" +
-    "  float f2 = p2 - softPlus(rivalLSE(p0, p1) + dChan - 0.015, 22.0);" +
-    "  float field = max(f0, max(f1, f2));" +
+    "  float p3 = phi.w + 1.15 * narrow * smoothstep(-0.60, -0.12, riv3) * smoothstep(-0.38, 0.04, phi.w);" +
+    "  float f0 = p0 - softPlus(rivalLSE3(p1, p2, p3) + dChan - 0.015, 22.0);" +
+    "  float f1 = p1 - softPlus(rivalLSE3(p2, p3, p0) + dChan - 0.015, 22.0);" +
+    "  float f2 = p2 - softPlus(rivalLSE3(p3, p0, p1) + dChan - 0.015, 22.0);" +
+    "  float f3 = p3 - softPlus(rivalLSE3(p0, p1, p2) + dChan - 0.015, 22.0);" +
+    "  float field = max(max(f0, f1), max(f2, f3));" +
     "  float aa = " + aaExpr + ";" +
     "  float rim = 1.0 - smoothstep(u_tune.x, 0.975, r);" +
     "  float wash = mix(u_view.w, 1.0, 1.0 - smoothstep(0.28, 0.94, r));" +
@@ -966,7 +1194,7 @@
   var uTuneLoc = gl.getUniformLocation(prog, "u_tune");
 
   var nodeGeoUniforms = new Float32Array(N * 3);
-  var nodeAmpUniforms = new Float32Array(N * 3);
+  var nodeAmpUniforms = new Float32Array(N * 4);
   var edgeGeoUniforms = new Float32Array(M * 4);
   var edgeAmpUniforms = new Float32Array(M * 4);
   var pullTmp = new Float32Array(2);
@@ -989,32 +1217,30 @@
       var rg = nodeRing[i];
       var baseRad = rg === 0 ? CFG.rad0 : rg === 1 ? CFG.rad1 : CFG.rad2;
 
-      // Non-nucleus bulbs are strictly tethered to incident rendered bridge strength (zero detached petals!)
+      // ALL 30 bulbs (including inner shell 0) are tethered strictly to incident bridges (zero pinned nuclei, zero detached dots!)
       var s0 = 0.0;
       var s1 = 0.0;
       var s2 = 0.0;
+      var s3 = 0.0;
       var nbList = adj[i];
       for (var a = 0; a < nbList.length; a++) {
         var ei = nbList[a].e;
-        var e0 = dispEdgeAmp[0][ei];
-        var e1 = dispEdgeAmp[1][ei];
-        var e2 = dispEdgeAmp[2][ei];
-        s0 = 1.0 - (1.0 - s0) * (1.0 - e0);
-        s1 = 1.0 - (1.0 - s1) * (1.0 - e1);
-        s2 = 1.0 - (1.0 - s2) * (1.0 - e2);
+        s0 = 1.0 - (1.0 - s0) * (1.0 - dispEdgeAmp[0][ei]);
+        s1 = 1.0 - (1.0 - s1) * (1.0 - dispEdgeAmp[1][ei]);
+        s2 = 1.0 - (1.0 - s2) * (1.0 - dispEdgeAmp[2][ei]);
+        s3 = 1.0 - (1.0 - s3) * (1.0 - dispEdgeAmp[3][ei]);
       }
-      var cap0 = i === 0 ? dispNodeAmp[0][i] : Math.max(s0, dispNodeAmp[0][i] * s0);
-      var cap1 = i === 1 ? dispNodeAmp[1][i] : Math.max(s1, dispNodeAmp[1][i] * s1);
-      var cap2 = i === 2 ? dispNodeAmp[2][i] : Math.max(s2, dispNodeAmp[2][i] * s2);
 
       var o3 = i * 3;
       nodeGeoUniforms[o3] = curX[i];
       nodeGeoUniforms[o3 + 1] = curY[i];
       nodeGeoUniforms[o3 + 2] = baseRad;
 
-      nodeAmpUniforms[o3] = cap0;
-      nodeAmpUniforms[o3 + 1] = cap1;
-      nodeAmpUniforms[o3 + 2] = cap2;
+      var o4n = i * 4;
+      nodeAmpUniforms[o4n] = Math.max(s0, dispNodeAmp[0][i] * s0);
+      nodeAmpUniforms[o4n + 1] = Math.max(s1, dispNodeAmp[1][i] * s1);
+      nodeAmpUniforms[o4n + 2] = Math.max(s2, dispNodeAmp[2][i] * s2);
+      nodeAmpUniforms[o4n + 3] = Math.max(s3, dispNodeAmp[3][i] * s3);
     }
 
     for (var e = 0; e < M; e++) {
@@ -1028,17 +1254,16 @@
       mobiusPullback(vx, vy, ux, uy, pullTmp);
 
       var isOuter = nodeRing[uIdx] === 2 || nodeRing[vIdx] === 2;
-      var baseWaist = isOuter ? CFG.waistOuter : CFG.waistInner;
 
-      edgeGeoUniforms[o4] = ux;
+      edgeGeoUniforms[o4] = isOuter ? ux + 4.0 : ux;
       edgeGeoUniforms[o4 + 1] = uy;
       edgeGeoUniforms[o4 + 2] = pullTmp[0];
       edgeGeoUniforms[o4 + 3] = pullTmp[1];
 
-      edgeAmpUniforms[o4] = baseWaist;
-      edgeAmpUniforms[o4 + 1] = dispEdgeAmp[0][e];
-      edgeAmpUniforms[o4 + 2] = dispEdgeAmp[1][e];
-      edgeAmpUniforms[o4 + 3] = dispEdgeAmp[2][e];
+      edgeAmpUniforms[o4] = dispEdgeAmp[0][e];
+      edgeAmpUniforms[o4 + 1] = dispEdgeAmp[1][e];
+      edgeAmpUniforms[o4 + 2] = dispEdgeAmp[2][e];
+      edgeAmpUniforms[o4 + 3] = dispEdgeAmp[3][e];
     }
   }
 
@@ -1059,12 +1284,12 @@
 
     gl.viewport(0, 0, w, h);
     gl.uniform3fv(uNodeGeoLoc, nodeGeoUniforms);
-    gl.uniform3fv(uNodeAmpLoc, nodeAmpUniforms);
+    gl.uniform4fv(uNodeAmpLoc, nodeAmpUniforms);
     gl.uniform4fv(uEdgeGeoLoc, edgeGeoUniforms);
     gl.uniform4fv(uEdgeAmpLoc, edgeAmpUniforms);
     gl.uniform4f(uPtrLoc, ptrX, ptrY, ptrAmp, t);
     gl.uniform4f(uViewLoc, pxScale, CFG.ks, CFG.dChan, CFG.washMin);
-    gl.uniform4f(uTuneLoc, CFG.rimStart, CFG.endoStrength, 0.0, 0.0);
+    gl.uniform4f(uTuneLoc, CFG.rimStart, CFG.endoStrength, CFG.waistInner, CFG.waistOuter);
 
     if (isDark) {
       if (isRed) gl.uniform4f(uInkLoc, 0.31, 0.19, 0.19, Math.min(1.0, CFG.darkAlpha + 0.01));
@@ -1092,13 +1317,17 @@
       var cores = [];
       var totalEnergy = 0.0;
       var colonizedVertices = 0;
+      var kActL = activeK();
       for (var ni2 = 0; ni2 < N; ni2++) {
         var visOcc =
-          dispNodeAmp[0][ni2] + dispNodeAmp[1][ni2] + dispNodeAmp[2][ni2];
+          dispNodeAmp[0][ni2] +
+          dispNodeAmp[1][ni2] +
+          dispNodeAmp[2][ni2] +
+          dispNodeAmp[3][ni2];
         if (visOcc > 0.25) colonizedVertices++;
       }
       var totalBetti1 = 0;
-      for (var c = 0; c < K; c++) {
+      for (var c = 0; c < kActL; c++) {
         var par = [];
         for (var pi0 = 0; pi0 < N; pi0++) par[pi0] = pi0;
         var cycCnt = 0;
@@ -1126,11 +1355,11 @@
         var tot = soma + bridgeInvest;
         totalEnergy += tot;
         cores.push({
-          core: c,
+          syncytium: c,
           somaticMass: +soma.toFixed(4),
           bridgeInvestment: +bridgeInvest.toFixed(4),
           activeBudget: +tot.toFixed(4),
-          restingBudget: CFG.baseBudget,
+          restingEqualShare: +((3.0 * CFG.baseBudget) / kActL).toFixed(4),
           activeSpores: activeSpores,
           activeBridges: activeBridges,
           betti1Cycles: cycCnt
@@ -1143,9 +1372,10 @@
         meanVacuum += vacuum[f];
       }
       return {
+        activeSyncytia: kActL,
         collectiveEnergy: +totalEnergy.toFixed(4),
-        restingEquilibriumEnergy: +(K * CFG.baseBudget).toFixed(4),
-        mouseEnergyInjection: +(totalEnergy - K * CFG.baseBudget).toFixed(4),
+        restingEquilibriumEnergy: +(3.0 * CFG.baseBudget).toFixed(4),
+        mouseEnergyInjection: +(totalEnergy - 3.0 * CFG.baseBudget).toFixed(4),
         colonizedVertices: colonizedVertices + "/" + N,
         unoccupancyRate: +((1.0 - colonizedVertices / N) * 100.0).toFixed(1) + "%",
         firstBettiNumber: totalBetti1,
@@ -1178,16 +1408,21 @@
     },
     setConfig: function (patch) {
       if (!patch || typeof patch !== "object") return this.getConfig();
+      var prevK = activeK();
       var geoDirty = false;
       for (var k1 in patch) {
         if (Object.prototype.hasOwnProperty.call(CFG, k1) && typeof patch[k1] === "number" && isFinite(patch[k1])) {
           if (CFG[k1] !== patch[k1]) {
-            CFG[k1] = patch[k1];
+            CFG[k1] = k1 === "syncytia" ? Math.max(1, Math.min(MAX_K, Math.round(patch[k1]))) : patch[k1];
             if (k1 === "rho0" || k1 === "rho1" || k1 === "rho2" || k1 === "midTwistDeg") geoDirty = true;
           }
         }
       }
       if (geoDirty) refreshShellGeometry();
+      var newK = activeK();
+      if (newK > prevK) {
+        for (var gs = prevK; gs < newK; gs++) germinateSlotIfEmpty(gs);
+      }
       renderHook();
       return this.getConfig();
     },
