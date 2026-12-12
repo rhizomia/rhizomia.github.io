@@ -36,6 +36,40 @@
  *        B_k(t) toward nearby cores before relaxing homeostatically.
  */
 (function () {
+  if (window.__PLASMODIUM__ && typeof window.__PLASMODIUM__.destroy === "function") {
+    try { window.__PLASMODIUM__.destroy(); } catch (e) {}
+  }
+
+  /* @plasmodium-cfg-start */
+  var CFG = {
+    rho0: 0.42,
+    rho1: 1.04,
+    rho2: 1.72,
+    midTwistDeg: 20.0,
+    rad0: 0.215,
+    rad1: 0.236,
+    rad2: 0.258,
+    waistInner: 0.112,
+    waistOuter: 0.118,
+    ks: 21.5,
+    dChan: 0.2,
+    washMin: 0.24,
+    rimStart: 0.86,
+    endoStrength: 0.15,
+    darkAlpha: 0.65,
+    lightAlpha: 1.0,
+    baseBudget: 8.85,
+    bridgeKappa: 0.45,
+    cyclePenalty: 36.0,
+    vacuumDrive: 2.55,
+    simSpeed: 0.85,
+    driftSpeed: 0.015,
+    swayAmp: 0.03,
+    smoothTau: 0.24,
+    mouseGain: 1.25
+  };
+  /* @plasmodium-cfg-end */
+
   var root = document.documentElement;
   var toggleBtn = document.getElementById("theme-toggle");
   var metaTheme = document.getElementById("meta-theme-color");
@@ -64,26 +98,28 @@
 
   var renderHook = function () {};
 
+  var onToggleClick = function () {
+    var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    var sysTheme = mqDark && mqDark.matches ? "dark" : "light";
+    try {
+      if (next === sysTheme) localStorage.removeItem("rhizomia-theme");
+      else localStorage.setItem("rhizomia-theme", next);
+    } catch (e) {}
+    applyTheme(next);
+    renderHook();
+  };
   if (toggleBtn) {
-    toggleBtn.addEventListener("click", function () {
-      var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
-      var sysTheme = mqDark && mqDark.matches ? "dark" : "light";
-      try {
-        if (next === sysTheme) localStorage.removeItem("rhizomia-theme");
-        else localStorage.setItem("rhizomia-theme", next);
-      } catch (e) {}
-      applyTheme(next);
-      renderHook();
-    });
+    toggleBtn.addEventListener("click", onToggleClick);
   }
 
+  var onMqChange = function (ev) {
+    if (!getSavedTheme()) {
+      applyTheme(ev.matches ? "dark" : "light");
+      renderHook();
+    }
+  };
   if (mqDark && mqDark.addEventListener) {
-    mqDark.addEventListener("change", function (ev) {
-      if (!getSavedTheme()) {
-        applyTheme(ev.matches ? "dark" : "light");
-        renderHook();
-      }
-    });
+    mqDark.addEventListener("change", onMqChange);
   }
 
   var canvas =
@@ -139,12 +175,6 @@
 
   // --- 1. Maximal-Planar Staggered 3-Shell Hyperbolic Lattice (30 nodes, 69 edges) ---
   var rot0 = Math.random() * Math.PI * 2.0;
-  var ringSpecs = [
-    { count: 3, rho: 0.42, twist: 0.0 },
-    { count: 9, rho: 1.04, twist: Math.PI / 9.0 },
-    { count: 18, rho: 1.72, twist: 0.0 }
-  ];
-
   var N = 30;
   var baseX = new Float32Array(N);
   var baseY = new Float32Array(N);
@@ -153,20 +183,32 @@
   var nodeRing = new Uint8Array(N);
   var nodeTheta = new Float32Array(N);
 
-  var idx = 0;
-  for (var r = 0; r < ringSpecs.length; r++) {
-    var spec = ringSpecs[r];
-    var er = (Math.exp(spec.rho) - 1.0) / (Math.exp(spec.rho) + 1.0);
-    for (var j = 0; j < spec.count; j++) {
-      var th = rot0 + spec.twist + (j * 2.0 * Math.PI) / spec.count;
-      baseX[idx] = er * Math.cos(th);
-      baseY[idx] = er * Math.sin(th);
-      curX[idx] = baseX[idx];
-      curY[idx] = baseY[idx];
-      nodeRing[idx] = r;
-      nodeTheta[idx] = th;
-      idx++;
+  function buildShellCoords(r0, r1, r2, twistRad) {
+    var specs = [
+      { count: 3, rho: r0, twist: 0.0 },
+      { count: 9, rho: r1, twist: twistRad },
+      { count: 18, rho: r2, twist: 0.0 }
+    ];
+    var idx = 0;
+    for (var r = 0; r < 3; r++) {
+      var spec = specs[r];
+      var er = (Math.exp(spec.rho) - 1.0) / (Math.exp(spec.rho) + 1.0);
+      for (var j = 0; j < spec.count; j++) {
+        var th = rot0 + spec.twist + (j * 2.0 * Math.PI) / spec.count;
+        baseX[idx] = er * Math.cos(th);
+        baseY[idx] = er * Math.sin(th);
+        nodeRing[idx] = r;
+        nodeTheta[idx] = th;
+        idx++;
+      }
     }
+  }
+
+  // Canonical 69-edge maximal-planar triangulation topology, then apply current CFG shell coords
+  buildShellCoords(0.42, 1.04, 1.72, Math.PI / 9.0);
+  for (var ci0 = 0; ci0 < N; ci0++) {
+    curX[ci0] = baseX[ci0];
+    curY[ci0] = baseY[ci0];
   }
 
   var edgeU = [];
@@ -193,6 +235,23 @@
   }
 
   var M = edgeU.length; // Exactly 69 non-crossing planar edges
+
+  function refreshShellGeometry() {
+    buildShellCoords(CFG.rho0, CFG.rho1, CFG.rho2, (CFG.midTwistDeg * Math.PI) / 180.0);
+    for (var eIdx0 = 0; eIdx0 < M; eIdx0++) {
+      var uA = edgeU[eIdx0];
+      var vA = edgeV[eIdx0];
+      var dNew = Math.max(0.08, hypDist(baseX[uA], baseY[uA], baseX[vA], baseY[vA]));
+      edgeLen[eIdx0] = dNew;
+    }
+    for (var nIdx0 = 0; nIdx0 < N; nIdx0++) {
+      var list0 = adj[nIdx0];
+      for (var a0 = 0; a0 < list0.length; a0++) {
+        list0[a0].len = edgeLen[list0[a0].e];
+      }
+    }
+  }
+  refreshShellGeometry();
 
   // Exact Lipschitz-continuous minimax alternate-path capacity C_alt(u, v) in G \ {e}
   // Penalizes cycles of ALL lengths (3, 4, 5, ..., N) smoothly -> strictly acyclic (beta_1 = 0)
@@ -338,9 +397,7 @@
 
   // --- 2. Double-Buffered Full-Colonization Multi-Core Physarum ODE ---
   var K = 3;
-  var BASE_BUDGET = 8.85;
-  var KAPPA_BRIDGE = 0.45;
-  var budgets = new Float32Array([BASE_BUDGET, BASE_BUDGET, BASE_BUDGET]);
+  var budgets = new Float32Array([CFG.baseBudget, CFG.baseBudget, CFG.baseBudget]);
 
   var mass = [new Float32Array(N), new Float32Array(N), new Float32Array(N)];
   var nextMass = [new Float32Array(N), new Float32Array(N), new Float32Array(N)];
@@ -432,7 +489,7 @@
       var soma = 0.0;
       var bridges = 0.0;
       for (var n1 = 0; n1 < N; n1++) soma += mc[n1];
-      for (var e1 = 0; e1 < M; e1++) bridges += KAPPA_BRIDGE * edgeLen[e1] * dc[e1];
+      for (var e1 = 0; e1 < M; e1++) bridges += CFG.bridgeKappa * edgeLen[e1] * dc[e1];
       var scale = budgets[c] / Math.max(1e-6, soma + bridges);
       for (var n2 = 0; n2 < N; n2++) mc[n2] *= scale;
       for (var e2 = 0; e2 < M; e2++) dc[e2] *= scale;
@@ -470,13 +527,13 @@
       var shareSum = corePtrShare[0] + corePtrShare[1] + corePtrShare[2] + 1e-6;
       for (var bk = 0; bk < K; bk++) {
         var share = corePtrShare[bk] / shareSum;
-        var activeTarget = BASE_BUDGET * 0.92 + ptrAmp * (2.85 * share + 0.25);
-        var targetB = BASE_BUDGET + pw * (activeTarget - BASE_BUDGET);
+        var activeTarget = CFG.baseBudget * 0.92 + ptrAmp * (2.85 * share + 0.25);
+        var targetB = CFG.baseBudget + pw * (activeTarget - CFG.baseBudget);
         budgets[bk] += dt * (0.50 + 0.55 * pw) * (targetB - budgets[bk]);
       }
     } else {
       for (var hk = 0; hk < K; hk++) {
-        budgets[hk] += dt * 0.50 * (BASE_BUDGET - budgets[hk]);
+        budgets[hk] += dt * 0.50 * (CFG.baseBudget - budgets[hk]);
       }
     }
 
@@ -488,7 +545,7 @@
         mass[0][vi2] * reach[0][vi2] +
         mass[1][vi2] * reach[1][vi2] +
         mass[2][vi2] * reach[2][vi2];
-      var emptyDrive = 2.55 * smooth01((0.37 - occV) / 0.24);
+      var emptyDrive = CFG.vacuumDrive * smooth01((0.37 - occV) / 0.24);
       var diffSum = 0.0;
       var nbV = adj[vi2];
       for (var dIdx = 0; dIdx < nbV.length; dIdx++) {
@@ -616,13 +673,13 @@
         var vacBonus = 0.48 * vacGate * Math.max(vacuum[eu], vacuum[ev]) * (0.06 + dc[ed]);
 
         var edgeFat = 0.5 * (fatigue[eu] + fatigue[ev]);
-        var growth = (reinforce + vacBonus) / (1.0 + 36.0 * cycPen);
+        var growth = (reinforce + vacBonus) / (1.0 + CFG.cyclePenalty * cycPen);
         var bridgeCost =
           (0.24 +
             0.18 * ln +
             0.12 * sameRing +
             0.46 * edgeFat +
-            8.5 * cycPen +
+            (8.5 / 36.0) * CFG.cyclePenalty * cycPen +
             2.45 * (rivalU + rivalV)) *
           dc[ed];
 
@@ -698,7 +755,7 @@
 
     // 6. Advance critically damped second-order display filters (tau = 0.24s)
     // Dominance-margin gating ensures two rival cores never draw concentric overlapping bulbs on the same vertex
-    var tau = 0.24;
+    var tau = Math.max(0.05, CFG.smoothTau);
     var invTau2 = 1.0 / (tau * tau);
     var damp = 2.0 / tau;
     for (var fn = 0; fn < N; fn++) {
@@ -775,7 +832,8 @@
     "uniform vec4 u_edgeAmp[69];" +
     "uniform vec4 u_ink;" +
     "uniform vec4 u_ptr;" +
-    "uniform vec2 u_view;" +
+    "uniform vec4 u_view;" +
+    "uniform vec4 u_tune;" +
     "float hypDist(vec2 u, float u2, vec2 q) {" +
     "  float q2 = dot(q, q);" +
     "  vec2 diff = u - q;" +
@@ -796,15 +854,15 @@
     "  vec2 u = v_p;" +
     "  float u2 = min(0.9995, dot(u, u));" +
     "  float r = sqrt(u2);" +
-    "  float ks = 21.5;" +
-    "  vec3 sumCore = vec3(0.000001);" +
+    "  float ks = u_view.y;" +
+    "  vec3 sumCore = vec3(1e-11);" +
     "  for (int i = 0; i < 30; i++) {" +
     "    vec3 na = u_nodeAmp[i];" +
     "    if (na.x + na.y + na.z > 0.0005) {" +
     "      vec3 ng = u_nodeGeo[i];" +
     "      float dh = hypDist(u, u2, ng.xy);" +
     "      vec3 rads = vec3(ng.z) * (0.86 + 0.24 * na);" +
-    "      sumCore += na * exp(clamp(ks * (rads - vec3(dh)), -20.0, 11.0));" +
+    "      sumCore += na * exp(clamp(ks * (rads - vec3(dh)), -25.0, 11.0));" +
     "    }" +
     "  }" +
     "  for (int j = 0; j < 69; j++) {" +
@@ -827,18 +885,25 @@
     "      vec2 q = v * tp;" +
     "      float dh = hypDist(w, w2, q);" +
     "      vec3 waists = vec3(ea.x) * (0.82 + 0.28 * amps);" +
-    "      sumCore += 0.94 * amps * exp(clamp(ks * (waists - vec3(dh)), -20.0, 11.0));" +
+    "      sumCore += 0.94 * amps * exp(clamp(ks * (waists - vec3(dh)), -25.0, 11.0));" +
     "    }" +
     "  }" +
     "  vec3 phi = log(sumCore) / ks;" +
-    "  float dChan = 0.048;" +
-    "  float f0 = phi.x - softPlus(rivalLSE(phi.y, phi.z) + dChan, 15.0);" +
-    "  float f1 = phi.y - softPlus(rivalLSE(phi.z, phi.x) + dChan, 15.0);" +
-    "  float f2 = phi.z - softPlus(rivalLSE(phi.x, phi.y) + dChan, 15.0);" +
+    "  float dChan = u_view.z;" +
+    "  float riv0 = rivalLSE(phi.y, phi.z);" +
+    "  float riv1 = rivalLSE(phi.z, phi.x);" +
+    "  float riv2 = rivalLSE(phi.x, phi.y);" +
+    "  float narrow = max(0.0, 0.20 - dChan);" +
+    "  float p0 = phi.x + 1.15 * narrow * smoothstep(-0.60, -0.12, riv0) * smoothstep(-0.38, 0.04, phi.x);" +
+    "  float p1 = phi.y + 1.15 * narrow * smoothstep(-0.60, -0.12, riv1) * smoothstep(-0.38, 0.04, phi.y);" +
+    "  float p2 = phi.z + 1.15 * narrow * smoothstep(-0.60, -0.12, riv2) * smoothstep(-0.38, 0.04, phi.z);" +
+    "  float f0 = p0 - softPlus(rivalLSE(p1, p2) + dChan - 0.015, 22.0);" +
+    "  float f1 = p1 - softPlus(rivalLSE(p2, p0) + dChan - 0.015, 22.0);" +
+    "  float f2 = p2 - softPlus(rivalLSE(p0, p1) + dChan - 0.015, 22.0);" +
     "  float field = max(f0, max(f1, f2));" +
     "  float aa = " + aaExpr + ";" +
-    "  float rim = 1.0 - smoothstep(0.86, 0.975, r);" +
-    "  float wash = mix(0.24, 1.0, 1.0 - smoothstep(0.28, 0.94, r));" +
+    "  float rim = 1.0 - smoothstep(u_tune.x, 0.975, r);" +
+    "  float wash = mix(u_view.w, 1.0, 1.0 - smoothstep(0.28, 0.94, r));" +
     "  if (u_ptr.z > 0.001) {" +
     "    float dPtr = length(u - u_ptr.xy);" +
     "    wash = min(1.08, wash + 0.36 * u_ptr.z * exp(-4.2 * dPtr * dPtr));" +
@@ -846,7 +911,7 @@
     "  float silhouette = smoothstep(-aa, aa, field) * rim * wash;" +
     "  float endo = smoothstep(0.012, 0.082, field);" +
     "  float shuttle = 0.5 + 0.5 * sin(u_ptr.w * 1.20 - r * 5.6);" +
-    "  float density = 0.85 + 0.15 * endo * (0.64 + 0.36 * shuttle);" +
+    "  float density = (1.0 - u_tune.y) + u_tune.y * endo * (0.64 + 0.36 * shuttle);" +
     "  float mask = silhouette * density * u_ink.a;" +
     "  gl_FragColor = vec4(u_ink.rgb * mask, mask);" +
     "}";
@@ -898,6 +963,7 @@
   var uInkLoc = gl.getUniformLocation(prog, "u_ink");
   var uPtrLoc = gl.getUniformLocation(prog, "u_ptr");
   var uViewLoc = gl.getUniformLocation(prog, "u_view");
+  var uTuneLoc = gl.getUniformLocation(prog, "u_tune");
 
   var nodeGeoUniforms = new Float32Array(N * 3);
   var nodeAmpUniforms = new Float32Array(N * 3);
@@ -912,16 +978,16 @@
   var wallTime = 0.0;
 
   function packUniforms(t) {
-    var driftTheta = 0.015 * t;
+    var driftTheta = CFG.driftSpeed * t;
     var cosT = Math.cos(driftTheta);
     var sinT = Math.sin(driftTheta);
-    var ax = 0.030 * Math.cos(t * 0.068) + mobX;
-    var ay = 0.030 * Math.sin(t * 0.054) + mobY;
+    var ax = CFG.swayAmp * Math.cos(t * 0.068) + mobX;
+    var ay = CFG.swayAmp * Math.sin(t * 0.054) + mobY;
 
     for (var i = 0; i < N; i++) {
       mobiusTransform(baseX[i], baseY[i], cosT, sinT, ax, ay, curX, curY, i);
       var rg = nodeRing[i];
-      var baseRad = rg === 0 ? 0.215 : rg === 1 ? 0.236 : 0.258;
+      var baseRad = rg === 0 ? CFG.rad0 : rg === 1 ? CFG.rad1 : CFG.rad2;
 
       // Non-nucleus bulbs are strictly tethered to incident rendered bridge strength (zero detached petals!)
       var s0 = 0.0;
@@ -962,7 +1028,7 @@
       mobiusPullback(vx, vy, ux, uy, pullTmp);
 
       var isOuter = nodeRing[uIdx] === 2 || nodeRing[vIdx] === 2;
-      var baseWaist = isOuter ? 0.118 : 0.112;
+      var baseWaist = isOuter ? CFG.waistOuter : CFG.waistInner;
 
       edgeGeoUniforms[o4] = ux;
       edgeGeoUniforms[o4 + 1] = uy;
@@ -997,14 +1063,15 @@
     gl.uniform4fv(uEdgeGeoLoc, edgeGeoUniforms);
     gl.uniform4fv(uEdgeAmpLoc, edgeAmpUniforms);
     gl.uniform4f(uPtrLoc, ptrX, ptrY, ptrAmp, t);
-    gl.uniform2f(uViewLoc, pxScale, 0.0);
+    gl.uniform4f(uViewLoc, pxScale, CFG.ks, CFG.dChan, CFG.washMin);
+    gl.uniform4f(uTuneLoc, CFG.rimStart, CFG.endoStrength, 0.0, 0.0);
 
     if (isDark) {
-      if (isRed) gl.uniform4f(uInkLoc, 0.31, 0.19, 0.19, 0.66);
-      else gl.uniform4f(uInkLoc, 0.255, 0.205, 0.214, 0.65);
+      if (isRed) gl.uniform4f(uInkLoc, 0.31, 0.19, 0.19, Math.min(1.0, CFG.darkAlpha + 0.01));
+      else gl.uniform4f(uInkLoc, 0.255, 0.205, 0.214, CFG.darkAlpha);
     } else {
-      if (isRed) gl.uniform4f(uInkLoc, 0.905, 0.808, 0.785, 1.0);
-      else gl.uniform4f(uInkLoc, 0.892, 0.828, 0.808, 1.0);
+      if (isRed) gl.uniform4f(uInkLoc, 0.905, 0.808, 0.785, CFG.lightAlpha);
+      else gl.uniform4f(uInkLoc, 0.892, 0.828, 0.808, CFG.lightAlpha);
     }
 
     gl.clearColor(0, 0, 0, 0);
@@ -1044,7 +1111,7 @@
           if (dispNodeAmp[c][i] > 0.25) activeSpores++;
         }
         for (var e = 0; e < M; e++) {
-          bridgeInvest += KAPPA_BRIDGE * edgeLen[e] * cond[c][e];
+          bridgeInvest += CFG.bridgeKappa * edgeLen[e] * cond[c][e];
           if (dispEdgeAmp[c][e] > 0.15) {
             if (dispEdgeAmp[c][e] > 0.25) activeBridges++;
             var ra = edgeU[e];
@@ -1063,7 +1130,7 @@
           somaticMass: +soma.toFixed(4),
           bridgeInvestment: +bridgeInvest.toFixed(4),
           activeBudget: +tot.toFixed(4),
-          restingBudget: BASE_BUDGET,
+          restingBudget: CFG.baseBudget,
           activeSpores: activeSpores,
           activeBridges: activeBridges,
           betti1Cycles: cycCnt
@@ -1077,8 +1144,8 @@
       }
       return {
         collectiveEnergy: +totalEnergy.toFixed(4),
-        restingEquilibriumEnergy: +(K * BASE_BUDGET).toFixed(4),
-        mouseEnergyInjection: +(totalEnergy - K * BASE_BUDGET).toFixed(4),
+        restingEquilibriumEnergy: +(K * CFG.baseBudget).toFixed(4),
+        mouseEnergyInjection: +(totalEnergy - K * CFG.baseBudget).toFixed(4),
         colonizedVertices: colonizedVertices + "/" + N,
         unoccupancyRate: +((1.0 - colonizedVertices / N) * 100.0).toFixed(1) + "%",
         firstBettiNumber: totalBetti1,
@@ -1101,11 +1168,46 @@
       targetPtrAmp = 1.45;
       renderHook();
       return "Energy + oat flake injected at Poincare disk (" + px.toFixed(2) + ", " + py.toFixed(2) + ").";
+    },
+    getConfig: function () {
+      var out = {};
+      for (var k0 in CFG) {
+        if (Object.prototype.hasOwnProperty.call(CFG, k0)) out[k0] = CFG[k0];
+      }
+      return out;
+    },
+    setConfig: function (patch) {
+      if (!patch || typeof patch !== "object") return this.getConfig();
+      var geoDirty = false;
+      for (var k1 in patch) {
+        if (Object.prototype.hasOwnProperty.call(CFG, k1) && typeof patch[k1] === "number" && isFinite(patch[k1])) {
+          if (CFG[k1] !== patch[k1]) {
+            CFG[k1] = patch[k1];
+            if (k1 === "rho0" || k1 === "rho1" || k1 === "rho2" || k1 === "midTwistDeg") geoDirty = true;
+          }
+        }
+      }
+      if (geoDirty) refreshShellGeometry();
+      renderHook();
+      return this.getConfig();
+    },
+    destroy: function () {
+      destroyed = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      if (io) io.disconnect();
+      if (introEl && onPtrMove) introEl.removeEventListener("pointermove", onPtrMove);
+      if (toggleBtn) toggleBtn.removeEventListener("click", onToggleClick);
+      if (mqDark && mqDark.removeEventListener) mqDark.removeEventListener("change", onMqChange);
     }
   };
 
+  var destroyed = false;
+  var rafId = 0;
+  var io = null;
+  var onPtrMove = null;
+
   renderHook = function () {
-    renderAt(wallTime);
+    if (!destroyed) renderAt(wallTime);
   };
   renderAt(0);
 
@@ -1115,28 +1217,25 @@
 
   var introEl = canvas.parentElement;
   if (introEl) {
-    introEl.addEventListener(
-      "pointermove",
-      function (ev) {
-        var rect = canvas.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
-        var nx = (((ev.clientX - rect.left) / rect.width) * 2.0 - 1.0) * 1.02;
-        var ny = (((ev.clientY - rect.top) / rect.height) * 2.0 - 1.0) * 1.02;
-        if (nx * nx + ny * ny < 0.84) {
-          targetPtrX = nx;
-          targetPtrY = ny;
-          targetPtrAmp = 1.25;
-          targetMobX = nx * 0.062;
-          targetMobY = ny * 0.062;
-        }
-      },
-      { passive: true }
-    );
+    onPtrMove = function (ev) {
+      var rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      var nx = (((ev.clientX - rect.left) / rect.width) * 2.0 - 1.0) * 1.02;
+      var ny = (((ev.clientY - rect.top) / rect.height) * 2.0 - 1.0) * 1.02;
+      if (nx * nx + ny * ny < 0.84) {
+        targetPtrX = nx;
+        targetPtrY = ny;
+        targetPtrAmp = CFG.mouseGain;
+        targetMobX = nx * 0.062;
+        targetMobY = ny * 0.062;
+      }
+    };
+    introEl.addEventListener("pointermove", onPtrMove, { passive: true });
   }
 
   var visible = true;
   if ("IntersectionObserver" in window) {
-    var io = new IntersectionObserver(function (entries) {
+    io = new IntersectionObserver(function (entries) {
       visible = entries[0] ? entries[0].isIntersecting : true;
     });
     io.observe(canvas);
@@ -1148,7 +1247,8 @@
   var last = performance.now();
 
   function loop(now) {
-    requestAnimationFrame(loop);
+    if (destroyed) return;
+    rafId = requestAnimationFrame(loop);
     if (!visible || document.hidden) {
       last = now;
       return;
@@ -1166,7 +1266,7 @@
     targetMobX *= Math.pow(0.55, dt);
     targetMobY *= Math.pow(0.55, dt);
 
-    simAccum += dt * 0.85;
+    simAccum += dt * CFG.simSpeed;
     while (simAccum >= SUB_DT) {
       stepSub(SUB_DT);
       simAccum -= SUB_DT;
@@ -1174,5 +1274,5 @@
 
     renderAt(wallTime);
   }
-  requestAnimationFrame(loop);
+  rafId = requestAnimationFrame(loop);
 })();
